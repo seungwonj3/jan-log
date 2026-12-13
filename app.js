@@ -444,10 +444,12 @@
       const c = (g[f.id] || []).length;
       const cls = "land" + (c ? ` got l${level(c)}` : "") + (f.id === sel ? " sel" : "");
       const label = (NAME[f.id] || f.properties?.name || "") + (c ? ` ${c}잔` : "");
-      // 커지는 중심: 나라에서 가장 큰 땅덩어리의 가운데 (프랑스령 기아나 같은 먼 섬 때문에 중심이 바다로 가지 않게)
-      const [[x0, y0], [x1, y1]] = path.bounds(mainland(f));
-      const core = `data-cx="${((x0 + x1) / 2).toFixed(1)}" data-cy="${((y0 + y1) / 2).toFixed(1)}" data-top="${y0.toFixed(1)}" data-size="${Math.max(x1 - x0, y1 - y0).toFixed(0)}"`;
-      return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" ${core} style="transform-origin:${((x0 + x1) / 2).toFixed(1)}px ${((y0 + y1) / 2).toFixed(1)}px" d="${path(f)}"><title>${esc(label)}</title></path>` };
+      // 커지는 중심: 나라에서 가장 큰 땅덩어리의 무게중심 (프랑스령 기아나 같은 먼 땅, 날짜변경선을 넘는 러시아 때문에 중심이 바다로 가지 않게)
+      const main = mainland(f);
+      const [[x0, y0], [x1, y1]] = path.bounds(main);
+      const [mx, my] = path.centroid(main).map(v => (isFinite(v) ? v : 0).toFixed(1));
+      const core = `data-cx="${mx}" data-cy="${my}" data-top="${y0.toFixed(1)}" data-size="${Math.max(x1 - x0, y1 - y0).toFixed(0)}"`;
+      return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" ${core} style="transform-origin:${mx}px ${my}px" d="${path(f)}"><title>${esc(label)}</title></path>` };
     });
     // 선택한 나라는 맨 위에 그리고, 이름을 지도 위에 직접 씁니다
     const f = mapState.world.find(x => x.id === sel);
@@ -468,6 +470,8 @@
 
   // 나라에 마우스를 올리면(휴대폰은 누르면) 그 나라가 부드럽게 커지고 이름이 뜹니다.
   // 큰 나라는 조금, 작은 나라는 더 많이 키워서 어느 나라든 눈에 띄게 합니다.
+  // 큰 나라는 키우지 않고 살짝 떠오르게만, 작은 나라일수록 많이 키웁니다
+  const growScale = size => (size > 80 ? 1 : size > 40 ? 1.15 : size > 20 ? 1.45 : 1.9);
   function growCountry(svg, p) {
     if (svg.querySelector(".land.lift")?.dataset.iso === p.dataset.iso) return;
     shrinkCountry(svg);
@@ -475,7 +479,7 @@
     const f = mapState.world?.find(x => x.id === iso);
     const path = mapState.paths?.[svg.id];
     if (!f || !path) return;
-    const size = +p.dataset.size || 50;
+    const s = growScale(+p.dataset.size || 50);
     // 원래 나라는 그대로 두고, 가장 큰 땅덩어리만 복사해서 위에 띄워 키웁니다
     // (프랑스령 기아나처럼 멀리 떨어진 땅이 같이 움직이지 않게)
     const lift = document.createElementNS("http://www.w3.org/2000/svg", "path");
@@ -483,22 +487,40 @@
     lift.setAttribute("d", path(mainland(f)));
     lift.dataset.iso = iso;
     lift.style.transformOrigin = p.style.transformOrigin;
-    lift.style.setProperty("--s", size > 160 ? 1.05 : size > 60 ? 1.12 : size > 20 ? 1.25 : 1.6);
+    lift.style.setProperty("--s", s);
     svg.insertBefore(lift, svg.querySelector("text"));
+    svg.classList.add("hovering"); // 지도에 적힌 나라 이름은 잠시 숨겨 겹치지 않게
     lift.getBoundingClientRect(); // 한 번 그린 뒤에 커져야 움직임이 보입니다
     lift.classList.add("hover");
+
+    // 이름표: 커진 나라 위쪽에 배경이 있는 말풍선으로 (나라 모양을 가리지 않게)
     const c = (notesByCountry()[iso] || []).length;
     const name = NAME[iso] || f.properties?.name || "";
     if (!name) return;
-    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    t.setAttribute("class", "hover-name");
-    t.setAttribute("x", p.dataset.cx);
-    t.setAttribute("y", Math.max(16, +p.dataset.top - 8));
+    const cx = +p.dataset.cx, cy = +p.dataset.cy, top = +p.dataset.top;
+    const lifted = cy - (cy - top) * s - 3; // 커진 뒤의 위쪽 끝
+    const NS = "http://www.w3.org/2000/svg";
+    const tip = document.createElementNS(NS, "g");
+    tip.setAttribute("class", "tip");
+    const rect = document.createElementNS(NS, "rect");
+    const t = document.createElementNS(NS, "text");
     t.textContent = name + (c ? ` · ${c}잔` : "");
-    svg.append(t);
+    tip.append(rect, t);
+    svg.append(tip);
+    const tb = t.getBBox();
+    const w = tb.width + 20, h = 26;
+    const vb = svg.viewBox.baseVal;
+    const x = Math.min(Math.max(cx - w / 2, 4), vb.width - w - 4);
+    let y = lifted - h - 8;
+    if (y < 4) y = cy + (cy - top) * s + 8; // 위에 자리가 없으면 아래로
+    rect.setAttribute("x", x); rect.setAttribute("y", y);
+    rect.setAttribute("width", w); rect.setAttribute("height", h); rect.setAttribute("rx", 13);
+    t.setAttribute("x", x + w / 2); t.setAttribute("y", y + h / 2);
+    if (c) tip.classList.add("got");
   }
   function shrinkCountry(svg) {
-    svg.querySelectorAll(".lift, .hover-name").forEach(x => x.remove());
+    svg.classList.remove("hovering");
+    svg.querySelectorAll(".lift, .tip").forEach(x => x.remove());
   }
   ["#map-svg", "#spot-svg"].forEach(sel => {
     const svg = $(sel);

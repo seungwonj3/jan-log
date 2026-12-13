@@ -264,11 +264,16 @@ dialog::backdrop{background:rgba(5,20,14,.6)}
 /* 지도: 나라에 마우스를 올리면 커지는 효과 */
 .map-svg .land{transform-box:view-box;vector-effect:non-scaling-stroke;
   transition:transform .32s cubic-bezier(.2,.8,.2,1),filter .32s ease}
-.map-svg .land.hover{transform:scale(var(--s,1.12));stroke:#fff;stroke-width:1.2;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45)) brightness(1.12)}
+.map-svg .land.hover{transform:translateY(-3px) scale(var(--s,1));stroke:#fff;stroke-width:1.2;filter:drop-shadow(0 4px 10px rgba(0,0,0,.45)) brightness(1.12)}
 .map-svg .land.hover:not(.got){fill:#3f7d61}
 .map-svg .lift{pointer-events:none}
 .map-svg .sel{animation:pop .45s cubic-bezier(.2,.8,.2,1)}
-@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.18)}100%{transform:scale(1)}}
-.map-svg .hover-name{fill:#fff;font:15px "Do Hyeon",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#123b2c;stroke-width:4px;pointer-events:none;animation:fadeup .25s ease}
+@keyframes pop{0%{transform:scale(1)}45%{transform:scale(1.08)}100%{transform:scale(1)}}
 @keyframes fadeup{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-@media(prefers-reduced-motion:reduce){.map-svg .land,.map-svg .sel,.map-svg .hover-name{transition:none;animation:none}}
+.map-svg .tip{pointer-events:none;animation:fadeup .25s ease}
+.map-svg .tip rect{fill:rgba(8,28,20,.92);stroke:rgba(255,255,255,.25);stroke-width:1}
+.map-svg .tip text{fill:#fff;font:14px "Noto Sans KR",sans-serif;font-weight:700;text-anchor:middle;dominant-baseline:central}
+.map-svg .tip.got rect{stroke:var(--gold)}
+.map-svg.hovering .pin{opacity:0}
+.map-svg .pin{transition:opacity .2s}
+@media(prefers-reduced-motion:reduce){.map-svg .land,.map-svg .sel,.map-svg .tip{transition:none;animation:none}}
