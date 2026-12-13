@@ -425,6 +425,13 @@
     return mapState.loading;
   }
 
+  // 여러 조각으로 된 나라(섬, 해외 영토)에서 가장 큰 조각만 고릅니다
+  function mainland(f) {
+    const g = f.geometry;
+    if (!g || g.type !== "MultiPolygon") return f;
+    const polys = g.coordinates.map(c => ({ type: "Polygon", coordinates: c }));
+    return polys.reduce((a, b) => (window.d3.geoArea(b) > window.d3.geoArea(a) ? b : a));
+  }
   // 지도 하나를 그립니다. 홈의 큰 지도와 "내 지도" 탭이 같이 씁니다.
   function drawWorld(svg, sel) {
     if (!mapState.world || !window.d3) return;
@@ -437,7 +444,10 @@
       const c = (g[f.id] || []).length;
       const cls = "land" + (c ? ` got l${level(c)}` : "") + (f.id === sel ? " sel" : "");
       const label = (NAME[f.id] || f.properties?.name || "") + (c ? ` ${c}잔` : "");
-      return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"><title>${esc(label)}</title></path>` };
+      // 커지는 중심: 나라에서 가장 큰 땅덩어리의 가운데 (프랑스령 기아나 같은 먼 섬 때문에 중심이 바다로 가지 않게)
+      const [[x0, y0], [x1, y1]] = path.bounds(mainland(f));
+      const core = `data-cx="${((x0 + x1) / 2).toFixed(1)}" data-cy="${((y0 + y1) / 2).toFixed(1)}" data-top="${y0.toFixed(1)}" data-size="${Math.max(x1 - x0, y1 - y0).toFixed(0)}"`;
+      return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" ${core} style="transform-origin:${((x0 + x1) / 2).toFixed(1)}px ${((y0 + y1) / 2).toFixed(1)}px" d="${path(f)}"><title>${esc(label)}</title></path>` };
     });
     // 선택한 나라는 맨 위에 그리고, 이름을 지도 위에 직접 씁니다
     const f = mapState.world.find(x => x.id === sel);
@@ -445,6 +455,7 @@
     if (f) { const [x, y] = path.centroid(f); pin = `<text class="pin" x="${x}" y="${y - 10}">${esc(NAME[f.id] || "")}</text>`; }
     const order = [...shapes.filter(s => !s.sel), ...shapes.filter(s => s.sel)].map(s => s.html);
     svg.innerHTML = `<rect class="sea" width="${w}" height="${h}" rx="12"></rect>${order.join("")}${pin}`;
+    (mapState.paths ||= {})[svg.id] = path; // 마우스를 올렸을 때 다시 쓰려고 기억해 둡니다
   }
   const drawMap = () => drawWorld($("#map-svg"), mapState.sel);
   const drawSpot = () => drawWorld($("#spot-svg"), lastPlaced()?.drankIn);
@@ -454,6 +465,54 @@
   });
   mapObserver.observe($("#spot-svg"));
   mapObserver.observe($("#map-svg"));
+
+  // 나라에 마우스를 올리면(휴대폰은 누르면) 그 나라가 부드럽게 커지고 이름이 뜹니다.
+  // 큰 나라는 조금, 작은 나라는 더 많이 키워서 어느 나라든 눈에 띄게 합니다.
+  function growCountry(svg, p) {
+    if (svg.querySelector(".land.lift")?.dataset.iso === p.dataset.iso) return;
+    shrinkCountry(svg);
+    const iso = p.dataset.iso;
+    const f = mapState.world?.find(x => x.id === iso);
+    const path = mapState.paths?.[svg.id];
+    if (!f || !path) return;
+    const size = +p.dataset.size || 50;
+    // 원래 나라는 그대로 두고, 가장 큰 땅덩어리만 복사해서 위에 띄워 키웁니다
+    // (프랑스령 기아나처럼 멀리 떨어진 땅이 같이 움직이지 않게)
+    const lift = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    lift.setAttribute("class", p.getAttribute("class").replace(/\b(sel|hover)\b/g, "") + " lift");
+    lift.setAttribute("d", path(mainland(f)));
+    lift.dataset.iso = iso;
+    lift.style.transformOrigin = p.style.transformOrigin;
+    lift.style.setProperty("--s", size > 160 ? 1.05 : size > 60 ? 1.12 : size > 20 ? 1.25 : 1.6);
+    svg.insertBefore(lift, svg.querySelector("text"));
+    lift.getBoundingClientRect(); // 한 번 그린 뒤에 커져야 움직임이 보입니다
+    lift.classList.add("hover");
+    const c = (notesByCountry()[iso] || []).length;
+    const name = NAME[iso] || f.properties?.name || "";
+    if (!name) return;
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "text");
+    t.setAttribute("class", "hover-name");
+    t.setAttribute("x", p.dataset.cx);
+    t.setAttribute("y", Math.max(16, +p.dataset.top - 8));
+    t.textContent = name + (c ? ` · ${c}잔` : "");
+    svg.append(t);
+  }
+  function shrinkCountry(svg) {
+    svg.querySelectorAll(".lift, .hover-name").forEach(x => x.remove());
+  }
+  ["#map-svg", "#spot-svg"].forEach(sel => {
+    const svg = $(sel);
+    svg.addEventListener("pointerover", e => {
+      const p = e.target.closest("path.land");
+      if (p && !p.classList.contains("lift")) growCountry(svg, p);
+    });
+    svg.addEventListener("pointerleave", () => shrinkCountry(svg));
+    // 휴대폰: 누르는 순간 커지게 (마우스 올리기가 없으니까)
+    svg.addEventListener("pointerdown", e => {
+      const p = e.target.closest("path.land");
+      if (e.pointerType !== "mouse" && p) growCountry(svg, p);
+    });
+  });
 
   function renderMapSide() {
     const g = notesByCountry();
