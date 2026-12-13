@@ -63,9 +63,22 @@
   const codeFromName = s => CODE_BY_NAME[String(s ?? "").trim()] || null;
   const drankIn = n => (n.drankIn && NAME[n.drankIn] ? n.drankIn : null);
   const placeText = n => [n.city, drankIn(n) && NAME[n.drankIn]].filter(Boolean).join(", ");
-  // 술의 나라: 도감에 있는 술은 도감에서, 없는 술은 직접 고른 나라에서 가져옵니다
-  const originText = n => noteDrink(n)?.country || (n.origin && NAME[n.origin]) || "";
-  const originKey = n => noteDrink(n)?.country.split(" ")[0] || (n.origin && NAME[n.origin]) || null;
+  // ── 브랜드 (data/brands.js) ──
+  // 띄어쓰기·대소문자·악센트·기호를 빼고 비교해서 "참이슬후레쉬", "Moet" 같이 써도 찾습니다.
+  const keyOf = s => String(s ?? "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[\s'’.\-&·()!]/g, "");
+  const BR = (Array.isArray(window.BRANDS) ? window.BRANDS : []).filter(b => NAME[b[3]]).map(([n, en, al, c, where, type, abv, id]) => ({
+    n, en, c, where, type, abv, id: byId[id] ? id : null,
+    keys: [...new Set([n, en, ...String(al || "").split("|")].map(keyOf).filter(Boolean))]
+  }));
+  // 이름이 딱 맞는 브랜드 (여러 브랜드가 같이 쓰는 이름, 예: "참이슬"은 하나로 정하지 않음)
+  const BRAND_BY_KEY = {};
+  BR.forEach(b => b.keys.forEach(k => (BRAND_BY_KEY[k] ||= []).push(b)));
+  const findBrand = name => { const l = BRAND_BY_KEY[keyOf(name)]; return l && new Set(l).size === 1 ? l[0] : null; };
+  const brandPlace = b => (/^(스코틀랜드|북아일랜드)/.test(b.where) ? b.where : [NAME[b.c], b.where].filter(Boolean).join(" "));
+  const noteBrand = n => findBrand(n.name);
+  // 술의 나라: 브랜드 목록 → 도감 → 직접 고른 나라 순서로 찾습니다
+  const originText = n => { const b = noteBrand(n); return b ? brandPlace(b) : noteDrink(n)?.country || (n.origin && NAME[n.origin]) || ""; };
+  const originKey = n => originText(n).split(" ")[0] || null;
   const byNewest = (a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0);
 
   let notes = load();
@@ -166,14 +179,74 @@
     $("#f-save").textContent = form.id ? "고친 내용 저장" : "저장";
     $("#f-cancel").hidden = !form.id;
   }
-  // 술 이름을 쓰면 도감에서 찾아 술의 나라를 자동으로 보여줍니다.
-  // 도감에 없는 술이면 "술의 나라"를 직접 고르는 칸이 나옵니다.
+  // 술 이름을 쓰면 도감과 브랜드 목록에서 찾아 술의 나라를 자동으로 보여줍니다.
+  // 둘 다 없는 술이면 "술의 나라"를 직접 고르는 칸이 나옵니다.
+  const brandLine = b => [brandPlace(b) + " 술", b.type, b.abv].filter(Boolean).join(" · ");
   function renderHint() {
     const name = $("#f-name").value.trim();
-    const d = findDrink(name);
-    hint.textContent = d ? `${d.country} 술 · ${d.abv} · ${d.taste}` : "";
-    $("#origin-row").hidden = !name || !!d;
+    const d = findDrink(name), b = !d && findBrand(name);
+    hint.textContent = d ? `${d.country} 술 · ${d.abv} · ${d.taste}`
+      : b ? brandLine(b)
+      : name && suggest(name).length ? "아래 목록에서 고르면 나라가 자동으로 채워져요." : "";
+    $("#origin-row").hidden = !name || !!d || !!b;
   }
+
+  // ── 술 이름 자동 완성 ──
+  // 도감 술과 브랜드를 함께 찾습니다. 이름 앞부분이 맞으면 먼저, 중간에 들어 있어도 보여줍니다.
+  const SUG_ITEMS = [
+    ...D.map(d => ({ label: d.name, sub: [d.country, d.abv].filter(Boolean).join(" · "), keys: [keyOf(d.name), keyOf(d.en)] })),
+    ...BR.map(b => ({ label: b.n, sub: brandLine(b).replace(" 술 · ", " · "), keys: b.keys }))
+  ];
+  function suggest(q) {
+    const k = keyOf(q);
+    if (!k) return [];
+    const out = [];
+    for (const it of SUG_ITEMS) {
+      const main = it.keys[0];
+      const rank = main === k ? 0 : main.startsWith(k) ? 1 : it.keys.some(x => x.startsWith(k)) ? 2 : it.keys.some(x => x.includes(k)) ? 3 : -1;
+      if (rank >= 0) out.push({ it, rank });
+    }
+    return out.sort((a, b) => a.rank - b.rank).slice(0, 8).map(x => x.it);
+  }
+  const sug = { list: [], at: -1 };
+  function showSug() {
+    const el = $("#name-sug"), inp = $("#f-name");
+    const q = inp.value.trim();
+    // 이름을 끝까지 정확히 썼으면 목록을 닫고, "후레쉬"처럼 일부만 썼으면 전체 이름을 보여줍니다
+    const exact = findDrink(q) || findBrand(q);
+    sug.list = q && !(exact && keyOf(exact.name || exact.n) === keyOf(q)) ? suggest(q) : [];
+    sug.at = -1;
+    el.hidden = !sug.list.length;
+    inp.setAttribute("aria-expanded", String(!el.hidden));
+    inp.removeAttribute("aria-activedescendant");
+    el.innerHTML = sug.list.map((it, i) =>
+      `<li role="option" id="sug-${i}" data-i="${i}" aria-selected="false"><b>${esc(it.label)}</b><small>${esc(it.sub)}</small></li>`).join("");
+  }
+  function hideSug() { $("#name-sug").hidden = true; $("#f-name").setAttribute("aria-expanded", "false"); sug.list = []; }
+  function pickSug(i) {
+    const it = sug.list[i];
+    if (!it) return;
+    $("#f-name").value = it.label;
+    hideSug(); renderHint();
+  }
+  $("#f-name").addEventListener("input", showSug);
+  $("#f-name").addEventListener("focus", showSug);
+  $("#f-name").addEventListener("blur", () => setTimeout(hideSug, 150));
+  $("#f-name").addEventListener("keydown", e => {
+    if ($("#name-sug").hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      const n = sug.list.length;
+      // -1(입력칸) → 0 … n-1 → 다시 -1 로 돌아갑니다
+      sug.at = ((sug.at + 1 + (e.key === "ArrowDown" ? 1 : -1) + n + 1) % (n + 1)) - 1;
+      document.querySelectorAll("#name-sug li").forEach((li, i) => li.setAttribute("aria-selected", String(i === sug.at)));
+      if (sug.at >= 0) { $("#f-name").setAttribute("aria-activedescendant", "sug-" + sug.at); $("#sug-" + sug.at).scrollIntoView({ block: "nearest" }); }
+      else $("#f-name").removeAttribute("aria-activedescendant");
+    } else if (e.key === "Enter" && sug.at >= 0) { e.preventDefault(); pickSug(sug.at); }
+    else if (e.key === "Escape") hideSug();
+  });
+  $("#name-sug").addEventListener("mousedown", e => e.preventDefault()); // 고르기 전에 입력칸이 닫히지 않게
+  $("#name-sug").addEventListener("click", e => { const li = e.target.closest("li"); if (li) pickSug(+li.dataset.i); });
   // 여행 중엔 같은 나라에서 여러 잔 마시니까, 바로 전에 쓴 기록의 나라로 미리 채웁니다.
   // 처음 쓰는 기록이면 한국으로 채웁니다. 도시도 같은 나라일 때만 이어서 채웁니다.
   const lastWritten = () => notes.filter(drankIn).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
@@ -234,16 +307,17 @@
     const countryIn = $("#f-country").value.trim();
     const drank = codeFromName(countryIn);
     if (countryIn && !drank) { toast("마신 나라는 목록에 있는 이름으로 골라 주세요."); $("#f-country").focus(); return; }
-    const originIn = d ? "" : $("#f-origin").value.trim();
+    const b = !d && findBrand(name);
+    const originIn = d || b ? "" : $("#f-origin").value.trim();
     const origin = codeFromName(originIn);
     if (originIn && !origin) { toast("술의 나라는 목록에 있는 이름으로 골라 주세요."); $("#f-origin").focus(); return; }
     const data = {
-      name: d ? d.name : name,
-      drinkId: d ? d.id : null,
+      name: d ? d.name : b ? b.n : name,
+      drinkId: d ? d.id : b ? b.id : null,
       date: $("#f-date").value || today(),
       drankIn: drank,
       city: $("#f-city").value.trim(),
-      origin: origin,
+      origin: b ? b.c : origin,
       place: $("#f-place").value.trim(),
       rating: form.rating,
       tags: [...form.tags],
@@ -268,7 +342,7 @@
     return `<li class="note">
       <div class="note-top"><h3>${esc(n.name)}</h3><span class="rate" aria-label="${n.rating}점">${stars(n.rating || 0)}</span></div>
       <span class="when">${esc(n.date)}${where ? " · " + esc(where) : ""}${drankIn(n) ? "" : ' · <span class="nocountry">마신 나라 미정</span>'}</span>
-      ${from || d ? `<span class="when">${from ? esc(from) + " 술" : ""}${d ? (from ? " · " : "") + esc(d.abv) : ""}</span>` : ""}
+      ${(() => { const b = noteBrand(n), extra = b ? [b.type, b.abv].filter(Boolean).join(" · ") : d ? d.abv : ""; return from || extra ? `<span class="when">${[from && esc(from) + " 술", extra && esc(extra)].filter(Boolean).join(" · ")}</span>` : ""; })()}
       ${n.tags && n.tags.length ? `<div class="tags">${n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
       ${n.memo ? `<p>${esc(n.memo)}</p>` : ""}
       <div class="btns"><button class="btn ghost" type="button" data-edit="${esc(n.id)}">고치기</button>${canDelete ? `<button class="btn danger" type="button" data-del="${esc(n.id)}">지우기</button>` : ""}</div>
@@ -1039,7 +1113,6 @@
 
   // ── 시작 ──
   $("#country-list").innerHTML = COUNTRY_LIST.map(([, n]) => n).sort((a, b) => a.localeCompare(b, "ko")).map(n => `<option value="${esc(n)}"></option>`).join("");
-  $("#drink-list").innerHTML = D.map(d => `<option value="${esc(d.name)}">${esc(d.en)} · ${esc(d.country)}</option>`).join("");
   renderChips();
   resetForm();
   refresh();

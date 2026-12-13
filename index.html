@@ -187,10 +187,9 @@
       <form id="note-form" class="panel" autocomplete="off">
         <h2 id="form-title">한 잔 기록하기</h2>
         <label>마신 술
-          <input id="f-name" list="drink-list" required placeholder="도감에서 고르거나 직접 입력">
-          <datalist id="drink-list"></datalist>
+          <div class="combo"><input id="f-name" required placeholder="예: 발베니, 참이슬, 막걸리" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="name-sug"><ul class="sug" id="name-sug" role="listbox" aria-label="술 이름 추천" hidden></ul></div>
         </label>
-        <label id="origin-row" hidden>술의 나라 <small>(도감에 없는 술이라 직접, 선택)</small>
+        <label id="origin-row" hidden>술의 나라 <small>(목록에 없는 술이라 직접, 선택)</small>
           <input id="f-origin" list="country-list" placeholder="예: 스코틀랜드">
         </label>
         <div class="row2">
@@ -265,6 +264,7 @@
 <script src="data/drinks.js"></script>
 <script src="data/countries.js"></script>
 <script src="data/must-try.js"></script>
+<script src="data/brands.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

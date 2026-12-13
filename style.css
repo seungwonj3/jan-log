@@ -323,3 +323,11 @@ dialog::backdrop{background:rgba(5,20,14,.6)}
 .badge.got b{color:var(--ink)}
 .badge.got .b-mark{border:0;background:var(--gold);color:#1b1608;box-shadow:0 2px 0 #b98d10}
 .badge.got small{color:var(--ink)}
+
+/* 술 이름 자동 완성 */
+.combo{position:relative}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:6;list-style:none;margin:0;padding:6px;background:var(--bg);border:1.5px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:min(360px,50vh);overflow:auto;font-weight:400}
+.sug li{display:grid;gap:1px;padding:8px 10px;border-radius:8px;cursor:pointer;min-height:44px;align-content:center}
+.sug li b{font-weight:700}
+.sug li small{font-size:13px;color:var(--soft)}
+.sug li:hover,.sug li[aria-selected=true]{background:var(--card)}
