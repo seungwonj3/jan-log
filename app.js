@@ -299,32 +299,138 @@
   });
 
   // ── 백업 ──
-  $("#export").addEventListener("click", () => {
+  // 마지막 백업 시각과 "나중에" 누른 시각은 따로 저장합니다 (기록 형식은 그대로).
+  const BKEY = "janlog.backup.v1";
+  const NUDGE_DAYS = 14;
+  const DAY = 864e5;
+  function backupInfo() {
+    try { const v = JSON.parse(localStorage.getItem(BKEY) || "{}"); return v && typeof v === "object" ? v : {}; }
+    catch (e) { return {}; }
+  }
+  function saveBackupInfo(patch) {
+    try { localStorage.setItem(BKEY, JSON.stringify({ ...backupInfo(), ...patch })); } catch (e) { /* 저장 못 해도 백업 자체는 됨 */ }
+  }
+  const dayText = t => { const d = new Date(t); return `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`; };
+  function daysSince(t) { return t ? Math.floor((Date.now() - t) / DAY) : Infinity; }
+  // 마지막 백업 뒤에 새로 쓰거나 고친 기록 수
+  // (불러온 옛 기록은 시각이 예전이라, 백업 때의 기록 수와도 비교합니다)
+  const changedSince = t => {
+    if (!t) return notes.length;
+    const byTime = notes.filter(n => Math.max(n.created || 0, n.updated || 0) > t).length;
+    const count = backupInfo().count;
+    return Math.max(byTime, Number.isFinite(count) ? Math.abs(notes.length - count) : 0);
+  };
+
+  function renderBackup() {
+    const { at } = backupInfo();
+    const el = $("#backup-stat");
+    if (!notes.length) el.textContent = "아직 기록이 없어요.";
+    else if (!at) el.textContent = `기록 ${notes.length}개 · 아직 백업한 적 없어요`;
+    else {
+      const ch = changedSince(at), d = daysSince(at);
+      el.textContent = `기록 ${notes.length}개 · 마지막 백업 ${dayText(at)}${d ? ` (${d}일 전)` : " (오늘)"}` +
+        (ch ? ` · 그 뒤 바뀐 기록 ${ch}개` : " · 모두 백업됨");
+    }
+  }
+  // 홈 알림: 기록이 있는데 백업한 적이 없거나 14일이 지났고, 그 뒤 바뀐 기록이 있을 때
+  function renderNudge() {
+    const el = $("#backup-nudge");
+    const { at, snooze } = backupInfo();
+    const ch = changedSince(at);
+    const show = notes.length > 0 && ch > 0 && daysSince(at) >= NUDGE_DAYS && daysSince(snooze) >= 7;
+    el.hidden = !show;
+    if (!show) return;
+    el.innerHTML = `<p><b>기록 ${notes.length}개가 이 브라우저에만 있어요.</b> ${at ? `마지막 백업은 ${daysSince(at)}일 전이에요.` : "아직 한 번도 백업하지 않았어요."} 파일로 내려받아 두면 잃어버리지 않아요.</p>
+      <div class="btns"><button class="btn green" type="button" data-backup>백업 내려받기</button><button class="btn ghost" type="button" data-later>나중에</button></div>`;
+  }
+  $("#backup-nudge").addEventListener("click", e => {
+    if (e.target.closest("[data-backup]")) exportNotes();
+    else if (e.target.closest("[data-later]")) { saveBackupInfo({ snooze: Date.now() }); renderNudge(); toast("일주일 뒤에 다시 알려드릴게요."); }
+  });
+
+  function exportNotes() {
+    if (!notes.length) { toast("아직 백업할 기록이 없어요."); return; }
     const blob = new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = `janlog-backup-${today()}.json`;
-    a.click();
+    document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-  });
+    saveBackupInfo({ at: Date.now(), count: notes.length });
+    renderBackup(); renderNudge();
+    toast(`기록 ${notes.length}개를 백업 파일로 내려받았어요.`);
+  }
+  $("#export").addEventListener("click", exportNotes);
+
+  // 백업 파일 한 건을 검사해서, 쓸 수 있으면 깨끗한 기록으로, 아니면 null
+  const str = (v, max = 2000) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  const num = v => (Number.isFinite(+v) && +v > 0 ? +v : 0);
+  function cleanNote(n) {
+    if (!n || typeof n !== "object" || Array.isArray(n)) return null;
+    const name = str(n.name, 200), date = str(n.date, 10);
+    if (!name || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+    return {
+      id: str(n.id, 40) || newId(), name, drinkId: byId[n.drinkId] ? n.drinkId : null, date,
+      drankIn: NAME[n.drankIn] ? n.drankIn : null, city: str(n.city, 100),
+      origin: NAME[n.origin] ? n.origin : null, place: str(n.place, 200),
+      rating: Math.round(Math.min(5, Math.max(0, +n.rating || 0))),
+      tags: Array.isArray(n.tags) ? [...new Set(n.tags.filter(t => typeof t === "string" && t.trim()).map(t => t.trim().slice(0, 20)))].slice(0, 20) : [],
+      memo: str(n.memo), created: num(n.created) || Date.now(), updated: num(n.updated) || num(n.created) || Date.now()
+    };
+  }
+  // 같은 기록인지: id가 같거나, 술 이름·날짜·한 줄 평이 모두 같으면 같은 기록으로 봅니다
+  const sig = n => `${n.name}|${n.date}|${n.memo || ""}`;
+  let pendingImport = null;
   $("#import").addEventListener("change", async e => {
     const f = e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    let data;
     try {
-      const arr = JSON.parse(await f.text());
-      if (!Array.isArray(arr)) throw 0;
-      const have = new Set(notes.map(n => n.id));
-      const add = arr.filter(n => n && typeof n.name === "string" && typeof n.date === "string" && !have.has(n.id))
-        .map(n => ({
-          ...n, id: n.id || newId(), rating: Math.min(5, Math.max(0, +n.rating || 0)),
-          tags: Array.isArray(n.tags) ? n.tags.filter(t => typeof t === "string") : [],
-          drankIn: NAME[n.drankIn] ? n.drankIn : null, origin: NAME[n.origin] ? n.origin : null,
-          city: typeof n.city === "string" ? n.city : ""
-        }));
-      notes.push(...add); persist(); refresh();
-      toast(add.length ? `기록 ${add.length}개를 불러왔어요.` : "새로 불러올 기록이 없어요.");
-    } catch (err) { toast("백업 파일을 읽지 못했어요."); }
+      if (f.size > 20e6) throw new Error("big");
+      data = JSON.parse(await f.text());
+    } catch (err) { toast("백업 파일을 읽지 못했어요. 잔로그에서 내려받은 .json 파일인지 확인해 주세요."); return; }
+    const arr = Array.isArray(data) ? data : Array.isArray(data?.notes) ? data.notes : null;
+    if (!arr) { toast("잔로그 백업 파일이 아니에요. 지금 기록은 그대로예요."); return; }
+    const ids = new Set(notes.map(n => n.id)), sigs = new Set(notes.map(sig));
+    let bad = 0, same = 0;
+    const add = [];
+    for (const raw of arr) {
+      const n = cleanNote(raw);
+      if (!n) { bad++; continue; }
+      if (ids.has(n.id) || sigs.has(sig(n))) { same++; continue; }
+      ids.add(n.id); sigs.add(sig(n)); add.push(n);
+    }
+    pendingImport = add;
+    const li = (k, v) => `<li>${k} <b>${v}개</b></li>`;
+    $("#import-body").innerHTML = `
+      <p class="imp-safe">파일: ${esc(f.name)}</p>
+      <ul class="imp-list">
+        ${li("새로 더할 기록", add.length)}
+        ${same ? li("이미 있어서 건너뛸 기록", same) : ""}
+        ${bad ? li("이름이나 날짜가 없어 읽지 못한 기록", bad) : ""}
+      </ul>
+      <p class="imp-safe">지금 있는 기록 ${notes.length}개는 지우거나 바꾸지 않아요. 새 기록만 더해요.</p>
+      <div class="actions">
+        ${add.length ? `<button class="btn green" type="button" data-imp="ok">${add.length}개 더하기</button>` : ""}
+        <button class="btn ghost" type="button" data-imp="no">${add.length ? "취소" : "닫기"}</button>
+      </div>`;
+    $("#import-dlg").showModal();
+  });
+  $("#import-dlg").addEventListener("click", e => {
+    const b = e.target.closest("[data-imp]");
+    if (!b && e.target !== e.currentTarget) return;
+    const ok = b?.dataset.imp === "ok" && pendingImport?.length;
+    $("#import-dlg").close();
+    if (ok) {
+      const added = pendingImport;
+      notes.push(...added); persist(); refresh();
+      toast(`기록 ${added.length}개를 더했어요.`, () => {
+        const drop = new Set(added.map(n => n.id));
+        notes = notes.filter(n => !drop.has(n.id)); persist(); refresh();
+      });
+    }
+    pendingImport = null;
   });
 
   // ── 내 취향 ──
@@ -774,6 +880,7 @@
   }
 
   async function renderHome() {
+    renderNudge();
     renderSpot();
     renderRows();
     const msg = $("#spot-msg");
@@ -816,7 +923,7 @@
   window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
   function refresh() {
-    renderDogam(); renderNotes(); renderTaste();
+    renderDogam(); renderNotes(); renderTaste(); renderBackup();
     if (!$("#view-map").hidden) renderMap();
     if (!$("#view-home").hidden) renderHome();
   }
