@@ -119,6 +119,7 @@
 <nav class="tabs" aria-label="메뉴">
   <div class="tabs-in scroll">
     <a href="#dogam" data-view="dogam">도감</a>
+    <a href="#map" data-view="map">세계 지도</a>
     <a href="#notes" data-view="notes">시음 노트</a>
     <a href="#taste" data-view="taste">내 취향</a>
   </div>
@@ -138,6 +139,27 @@
       </div>
       <p class="count" id="dogam-count"></p>
       <div class="grid" id="dogam-grid"></div>
+    </div>
+  </section>
+
+  <!-- 세계 지도 -->
+  <section id="view-map" class="view" hidden>
+    <div class="band mapband">
+      <div class="wrap">
+        <h2>세계 술 지도</h2>
+        <p class="map-sum" id="map-sum"></p>
+        <div class="map-box">
+          <svg class="map-svg" id="map-svg" role="img" aria-label="세계 지도. 금색은 마셔본 나라, 연두색은 도감에 술이 있는 나라"></svg>
+          <p class="map-msg" id="map-msg">지도를 불러오는 중…</p>
+        </div>
+        <p class="map-key"><span class="k got"></span>마셔본 나라 <span class="k has"></span>도감에 술이 있는 나라</p>
+      </div>
+    </div>
+    <div class="band">
+      <div class="wrap">
+        <div class="chips wrap-chips" id="country-chips" aria-label="나라 고르기"></div>
+        <div id="country-panel"></div>
+      </div>
     </div>
   </section>
 

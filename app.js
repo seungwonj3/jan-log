@@ -334,8 +334,112 @@
       </div>`;
   }
 
+  // ── 세계 지도 ──
+  // 지도 모양과 그리는 도구는 처음 지도 탭을 열 때 인터넷(jsdelivr)에서 받아옵니다.
+  const CODES = window.COUNTRY_CODES || {};
+  const keyOf = d => d.country.split(" ")[0];
+  const COUNTRY_KEYS = [...new Set(D.map(keyOf))];
+  const keysForIso = iso => COUNTRY_KEYS.filter(k => (CODES[k] || []).includes(iso));
+  const LIBS = [
+    "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js",
+    "https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js",
+    "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"
+  ];
+  const WORLD = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json";
+  const mapState = { sel: ["한국"], world: null, loading: null };
+
+  const triedKeys = () => new Set(notes.map(n => noteDrink(n)).filter(Boolean).map(keyOf));
+  function loadScript(src) {
+    return new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = fail;
+      document.head.append(s);
+    });
+  }
+  function loadWorld() {
+    if (!mapState.loading) {
+      mapState.loading = (async () => {
+        for (const src of LIBS) await loadScript(src);
+        const topo = await (await fetch(WORLD)).json();
+        mapState.world = window.topojson.feature(topo, topo.objects.countries).features.filter(f => f.id !== "010");
+      })();
+      mapState.loading.catch(() => { mapState.loading = null; });
+    }
+    return mapState.loading;
+  }
+
+  function drawMap() {
+    const svg = $("#map-svg");
+    if (!mapState.world || !window.d3) return;
+    const w = svg.clientWidth || 800, h = Math.round(w * 0.5);
+    svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+    const proj = window.d3.geoNaturalEarth1().fitExtent([[4, 4], [w - 4, h - 4]], { type: "FeatureCollection", features: mapState.world });
+    const path = window.d3.geoPath(proj);
+    const tried = triedKeys();
+    const selIso = new Set(mapState.sel.flatMap(k => CODES[k] || []));
+    const cls = f => {
+      const ks = keysForIso(f.id);
+      return "land" + (ks.some(k => tried.has(k)) ? " got" : ks.length ? " has" : "") + (selIso.has(f.id) ? " sel" : "");
+    };
+    const shapes = mapState.world.map(f => `<path class="${cls(f)}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"></path>`);
+    // 선택한 나라 이름은 지도 위에 직접 표시합니다
+    // 같은 나라 모양에 이름이 여러 개면 (예: 스코틀랜드, 영국) 한 줄로 합칩니다
+    const pinNames = {};
+    mapState.sel.forEach(k => { const iso = (CODES[k] || [])[0]; if (iso) (pinNames[iso] ||= []).push(k); });
+    const pins = Object.entries(pinNames).map(([iso, names]) => {
+      const f = mapState.world.find(x => x.id === iso);
+      if (!f) return "";
+      const [x, y] = path.centroid(f);
+      return `<text class="pin" x="${x}" y="${y - 10}">${esc(names.join("·"))}</text>`;
+    });
+    // 선택한 나라가 맨 위에 그려지도록 순서를 맞춥니다
+    const order = mapState.world.map((f, i) => [selIso.has(f.id), i]).sort((a, b) => a[0] - b[0]).map(x => shapes[x[1]]);
+    svg.innerHTML = `<rect class="sea" width="${w}" height="${h}" rx="12"></rect>${order.join("")}${pins.join("")}`;
+  }
+  const mapObserver = new ResizeObserver(() => { if (!$("#view-map").hidden) drawMap(); });
+  mapObserver.observe($("#map-svg"));
+
+  function renderMapSide() {
+    const tried = triedKeys();
+    $("#map-sum").innerHTML = `도감에 담긴 <b>${COUNTRY_KEYS.length}곳</b> 중 <b>${[...tried].filter(k => COUNTRY_KEYS.includes(k)).length}곳</b>의 술을 마셔봤어요. 나라를 눌러 그 나라 술을 보세요.`;
+    const counts = Object.fromEntries(COUNTRY_KEYS.map(k => [k, D.filter(d => keyOf(d) === k).length]));
+    $("#country-chips").innerHTML = COUNTRY_KEYS.map(k =>
+      `<button type="button" class="chip" data-key="${esc(k)}" aria-pressed="${mapState.sel.includes(k)}">${tried.has(k) ? '<i class="dot" aria-label="마셔봄"></i>' : ""}${esc(k)}<span class="num">${counts[k]}</span></button>`).join("");
+    const list = D.filter(d => mapState.sel.includes(keyOf(d)));
+    $("#country-panel").innerHTML = `<div class="cp-head"><h2>${esc(mapState.sel.join(", "))}</h2><span>${list.length}종</span></div>
+      <div class="grid">${list.map(d => card(d)).join("")}</div>`;
+  }
+  function selectCountry(keys) {
+    if (!keys.length) return;
+    mapState.sel = keys;
+    renderMapSide();
+    drawMap();
+  }
+  async function renderMap() {
+    renderMapSide();
+    const msg = $("#map-msg");
+    if (mapState.world) { msg.hidden = true; drawMap(); return; }
+    msg.hidden = false;
+    msg.textContent = "지도를 불러오는 중…";
+    try {
+      await loadWorld();
+      msg.hidden = true;
+      drawMap();
+    } catch (e) {
+      msg.textContent = "지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요. 아래에서 나라를 골라 볼 수는 있어요.";
+    }
+  }
+  $("#map-svg").addEventListener("click", e => {
+    const p = e.target.closest("path[data-iso]");
+    if (p) selectCountry(keysForIso(p.dataset.iso));
+  });
+  $("#country-chips").addEventListener("click", e => {
+    const b = e.target.closest("[data-key]");
+    if (b) selectCountry([b.dataset.key]);
+  });
+
   // ── 화면 전환 ──
-  const VIEWS = ["dogam", "notes", "taste"];
+  const VIEWS = ["dogam", "map", "notes", "taste"];
   function route() {
     const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dogam";
     VIEWS.forEach(k => { $("#view-" + k).hidden = k !== v; });
@@ -343,10 +447,14 @@
       if (a.dataset.view === v) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
+    if (v === "map") renderMap();
   }
   window.addEventListener("hashchange", route);
 
-  function refresh() { renderFigs(); renderDogam(); renderNotes(); renderTaste(); }
+  function refresh() {
+    renderFigs(); renderDogam(); renderNotes(); renderTaste();
+    if (!$("#view-map").hidden) renderMap();
+  }
 
   // ── 이벤트 연결 ──
   $("#q").addEventListener("input", e => { view.q = e.target.value; renderDogam(); });
