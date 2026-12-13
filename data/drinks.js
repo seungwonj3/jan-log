@@ -113,3 +113,11 @@ window.DRINKS = [
   { id: "amarula", name: "아마룰라", en: "Amarula", country: "남아프리카공화국", region: "etc", cat: "liqueur", abv: "17%",
     base: "마룰라 열매, 크림", taste: "캐러멜과 열대과일이 섞인 크리미한 단맛", pair: "아이스크림, 커피", tags: ["달콤", "고소", "과일향"] }
 ];
+
+// 홈의 "지금 뜨는 술" 줄 (순서대로 1위, 2위…)
+// 아직 다른 사람들의 기록이 없어서, 요즘 주목받는 술을 직접 골라 둔 목록입니다.
+// 로그인이 생겨 여러 사람의 기록이 모이면 실제 기록 순위로 바꿀 예정입니다.
+window.TRENDING = [
+  "japanese-whisky", "andong-soju", "mezcal", "makgeolli", "sake",
+  "tequila", "nz-sauvignon", "london-gin", "islay-scotch", "sherry"
+];

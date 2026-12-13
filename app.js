@@ -83,14 +83,6 @@
     toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
   }
 
-  // ── 첫 화면 숫자 ──
-  function renderFigs() {
-    const countries = new Set(notes.map(drankIn).filter(Boolean));
-    $("#fig-drinks").textContent = `${D.length}종`;
-    $("#fig-notes").textContent = `${notes.length}잔`;
-    $("#fig-countries").textContent = `${countries.size}곳`;
-  }
-
   // ── 도감 ──
   function triedInfo(id) {
     const mine = notes.filter(n => n.drinkId === id);
@@ -339,6 +331,22 @@
     return `<div class="bars">${rows.map(([label, n], i) =>
       `<div class="bar ${i === 0 ? "top" : ""}"><span>${esc(label)}</span><span class="track"><span class="fill" style="width:${(n / max) * 100}%;display:block"></span></span><span class="n">${n}</span></div>`).join("")}</div>`;
   }
+  // 별점 4점 이상 준 술(없으면 전체)에서 맛 태그를 세어 취향 점수를 만듭니다
+  function tasteScore() {
+    const liked = notes.filter(n => n.rating >= 4);
+    const base = liked.length ? liked : notes;
+    const tagScore = {};
+    base.forEach(n => noteTags(n).forEach(t => { tagScore[t] = (tagScore[t] || 0) + 1; }));
+    return { liked, tagScore };
+  }
+  // 취향 맛이 겹치는, 아직 안 마셔본 도감 술
+  function recommend(limit) {
+    const { tagScore } = tasteScore();
+    const tried = new Set(notes.map(n => n.drinkId).filter(Boolean));
+    return D.filter(d => !tried.has(d.id))
+      .map(d => ({ d, s: d.tags.reduce((s, t) => s + (tagScore[t] || 0), 0), hit: d.tags.filter(t => tagScore[t]) }))
+      .filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.hit.length - a.hit.length).slice(0, limit);
+  }
   function renderTaste() {
     const el = $("#taste-body");
     if (!notes.length) {
@@ -346,10 +354,7 @@
       $("#taste-start").onclick = () => startNote();
       return;
     }
-    const liked = notes.filter(n => n.rating >= 4);
-    const base = liked.length ? liked : notes;
-    const tagScore = {};
-    base.forEach(n => noteTags(n).forEach(t => { tagScore[t] = (tagScore[t] || 0) + 1; }));
+    const { liked, tagScore } = tasteScore();
     const tagRows = Object.entries(tagScore).sort((a, b) => b[1] - a[1]).slice(0, 8);
     const catCount = {};
     notes.forEach(n => { const k = catOf(noteDrink(n)?.cat).n; catCount[k] = (catCount[k] || 0) + 1; });
@@ -360,9 +365,7 @@
     const tried = new Set(notes.map(n => n.drinkId).filter(Boolean));
     const top = tagRows.slice(0, 2).map(r => r[0]);
 
-    const reco = D.filter(d => !tried.has(d.id))
-      .map(d => ({ d, s: d.tags.reduce((s, t) => s + (tagScore[t] || 0), 0), hit: d.tags.filter(t => tagScore[t]) }))
-      .filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.hit.length - a.hit.length).slice(0, 6);
+    const reco = recommend(6);
 
     el.innerHTML = `
       <p class="verdict">${top.length ? `${liked.length ? "높은 별점을 준 술" : "지금까지 마신 술"}에서 가장 많이 느낀 맛은 <em>${top.map(esc).join("</em>, <em>")}</em>이에요.` : "맛을 골라 기록하면 취향을 분석해 드려요."}</p>
@@ -420,8 +423,8 @@
     return mapState.loading;
   }
 
-  function drawMap() {
-    const svg = $("#map-svg");
+  // 지도 하나를 그립니다. 홈의 큰 지도와 "내 지도" 탭이 같이 씁니다.
+  function drawWorld(svg, sel) {
     if (!mapState.world || !window.d3) return;
     const w = svg.clientWidth || 800, h = Math.round(w * 0.5);
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
@@ -430,18 +433,24 @@
     const g = notesByCountry();
     const shapes = mapState.world.map(f => {
       const c = (g[f.id] || []).length;
-      const cls = "land" + (c ? ` got l${level(c)}` : "") + (f.id === mapState.sel ? " sel" : "");
+      const cls = "land" + (c ? ` got l${level(c)}` : "") + (f.id === sel ? " sel" : "");
       const label = (NAME[f.id] || f.properties?.name || "") + (c ? ` ${c}잔` : "");
-      return { sel: f.id === mapState.sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"><title>${esc(label)}</title></path>` };
+      return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"><title>${esc(label)}</title></path>` };
     });
     // 선택한 나라는 맨 위에 그리고, 이름을 지도 위에 직접 씁니다
-    const f = mapState.world.find(x => x.id === mapState.sel);
+    const f = mapState.world.find(x => x.id === sel);
     let pin = "";
     if (f) { const [x, y] = path.centroid(f); pin = `<text class="pin" x="${x}" y="${y - 10}">${esc(NAME[f.id] || "")}</text>`; }
     const order = [...shapes.filter(s => !s.sel), ...shapes.filter(s => s.sel)].map(s => s.html);
     svg.innerHTML = `<rect class="sea" width="${w}" height="${h}" rx="12"></rect>${order.join("")}${pin}`;
   }
-  const mapObserver = new ResizeObserver(() => { if (!$("#view-map").hidden) drawMap(); });
+  const drawMap = () => drawWorld($("#map-svg"), mapState.sel);
+  const drawSpot = () => drawWorld($("#spot-svg"), lastPlaced()?.drankIn);
+  const mapObserver = new ResizeObserver(() => {
+    if (!$("#view-map").hidden) drawMap();
+    if (!$("#view-home").hidden) drawSpot();
+  });
+  mapObserver.observe($("#spot-svg"));
   mapObserver.observe($("#map-svg"));
 
   function renderMapSide() {
@@ -516,22 +525,140 @@
     if (st) startNote("", st.dataset.start || undefined);
   });
 
+  // ── 홈 ──
+  // 맨 위에 큰 내 지도, 아래에 옆으로 넘겨 보는 술 줄들이 있습니다.
+  const lastPlaced = () => notes.filter(drankIn).sort(byNewest)[0];
+  const STARTERS = ["makgeolli", "sake", "japanese-whisky", "champagne", "cidre", "ipa", "bokbunja", "london-gin"];
+  // 카드 그림: 술 종류별 병 모양 (사진이 생기기 전까지 쓰는 그림)
+  const SHAPES = {
+    wine: "M24 118V52Q24 40 28 34V6H32V34Q36 40 36 52V118Z",
+    beer: "M20 118V64Q20 52 25 46Q27 40 27 30V14H33V30Q33 40 35 46Q40 52 40 64V118Z",
+    sake: "M30 118C14 118 10 104 13 90C16 76 24 66 26 50C27 44 25 40 23 37H37C35 40 33 44 34 50C36 66 44 76 47 90C50 104 46 118 30 118Z",
+    trad: "M16 118V70Q16 56 24 50V36H36V50Q44 56 44 70V118Z",
+    spirit: "M14 118V54Q14 46 24 42V22H36V42Q46 46 46 54V118Z"
+  };
+  const shapeOf = cat => SHAPES[{ wine: "wine", beer: "beer", sake: "sake", trad: "trad", soju: "wine" }[cat] || "spirit"];
+  const shortDate = s => { const [, m, d] = (s || "").split("-"); return m ? `${+m}월 ${+d}일` : ""; };
+
+  function tile({ d, note, rank }) {
+    const cat = d ? d.cat : noteDrink(note)?.cat;
+    const color = cat ? catOf(cat).c : "#2c7356";
+    const name = note ? note.name : d.name;
+    const sub = note
+      ? [placeText(note) || "나라 미정", shortDate(note.date)].join(" · ")
+      : `${d.country} · ${d.abv}`;
+    const badge = note ? `<span class="t-badge">★${note.rating || 0}</span>`
+      : triedInfo(d.id) ? `<span class="t-badge">마셔봄</span>` : "";
+    const target = note ? (note.drinkId && byId[note.drinkId] ? `data-id="${esc(note.drinkId)}"` : `data-note="${esc(note.id)}"`) : `data-id="${esc(d.id)}"`;
+    return `<li class="tile-li${rank ? " ranked" : ""}">${rank ? `<span class="rank" aria-hidden="true">${rank}</span>` : ""}
+      <button class="tile" type="button" ${target} style="--c:${color}" aria-label="${esc(name)}${rank ? `, ${rank}위` : ""}">
+        <svg class="t-shape" viewBox="0 0 60 120" aria-hidden="true"><path d="${shapeOf(cat)}"/></svg>
+        ${badge}
+        <span class="t-text"><span class="t-name">${esc(name)}</span><span class="t-sub">${esc(sub)}</span></span>
+      </button></li>`;
+  }
+  function row(id, title, sub, items) {
+    if (!items.length) return "";
+    return `<section class="row-sec" aria-labelledby="${id}-h">
+      <div class="row-head"><div><h2 id="${id}-h">${esc(title)}</h2>${sub ? `<p class="row-sub">${sub}</p>` : ""}</div>
+        <div class="row-nav"><button type="button" class="arrow" data-scroll="-1" aria-label="${esc(title)} 앞으로">‹</button><button type="button" class="arrow" data-scroll="1" aria-label="${esc(title)} 더 보기">›</button></div></div>
+      <ol class="row scroll" id="${id}">${items.join("")}</ol>
+    </section>`;
+  }
+
+  function renderSpot() {
+    const g = notesByCountry();
+    const visited = Object.keys(g).filter(k => k !== NONE);
+    const cities = new Set(notes.filter(n => drankIn(n) && n.city).map(n => n.drankIn + "|" + n.city.trim().toLowerCase()));
+    const avg = notes.length ? notes.reduce((s, n) => s + (n.rating || 0), 0) / notes.length : 0;
+    const last = lastPlaced();
+    $("#spot-info").innerHTML = notes.length ? `
+      <p class="kicker">나의 잔로그</p>
+      <h1>${visited.length ? `${visited.length}개 나라에서 ${notes.length - (g[NONE] || []).length}잔` : `${notes.length}잔 기록 중`}</h1>
+      ${last ? `<p class="spot-last">최근 · ${esc(placeText(last))} · ${esc(shortDate(last.date))} · ${esc(last.name)} ★${last.rating || 0}</p>` : ""}
+      <dl class="spot-figs">
+        <div><dt>나라</dt><dd>${visited.length}</dd></div>
+        <div><dt>도시</dt><dd>${cities.size}</dd></div>
+        <div><dt>기록한 잔</dt><dd>${notes.length}</dd></div>
+        <div><dt>평균 별점</dt><dd>★${avg.toFixed(1)}</dd></div>
+      </dl>
+      <div class="spot-btns"><button class="btn gold" type="button" data-start="">＋ 한 잔 기록하기</button><a class="btn glass" href="#map">내 지도 자세히</a></div>`
+      : `
+      <p class="kicker">나의 잔로그</p>
+      <h1>여행지에서 마신 술로<br>나만의 지도를 채워 보세요</h1>
+      <p class="spot-last">첫 잔을 기록하면 그 나라가 금색으로 칠해져요.</p>
+      <div class="spot-btns"><button class="btn gold" type="button" data-start="">＋ 첫 잔 기록하기</button><a class="btn glass" href="#dogam">도감 둘러보기</a></div>`;
+  }
+
+  function renderRows() {
+    const recent = notes.slice().sort(byNewest).slice(0, 12);
+    const reco = recommend(10);
+    const top = Object.entries(tasteScore().tagScore).sort((a, b) => b[1] - a[1]).slice(0, 2).map(r => r[0]);
+    const trending = (window.TRENDING || []).map(id => byId[id]).filter(Boolean);
+    // 아직 술을 마셔보지 않은 나라의 대표 술 (나라마다 한 가지, 한국은 집이니 뺍니다)
+    const visited = new Set(["410", ...notes.map(drankIn).filter(Boolean)]);
+    const seen = new Set();
+    const nextTrip = D.filter(d => {
+      const k = d.country.split(" ")[0];
+      if (visited.has(codeFromName(k)) || seen.has(k)) return false;
+      seen.add(k); return true;
+    }).slice(0, 12);
+    $("#rows").innerHTML = [
+      row("row-recent", "최근에 마신 술", "내 기록 최신순", recent.map(n => tile({ note: n }))),
+      reco.length
+        ? row("row-reco", "내 취향 추천", `좋아한 맛 <b>${top.map(esc).join(", ")}</b>이 겹치는, 아직 안 마셔본 술`, reco.map(x => tile({ d: x.d })))
+        : row("row-reco", "처음이라면 이 술부터", "도감에서 고른 입문하기 좋은 술", STARTERS.map(id => byId[id]).filter(Boolean).map(d => tile({ d }))),
+      row("row-hot", "지금 뜨는 술", "잔로그가 고른 요즘 주목받는 술이에요. 여러 사람의 기록이 모이면 실제 순위로 바뀌어요.", trending.map((d, i) => tile({ d, rank: i + 1 }))),
+      row("row-trip", "다음 여행지의 술", "아직 술을 마셔보지 않은 나라의 대표 술", nextTrip.map(d => tile({ d })))
+    ].join("");
+  }
+
+  async function renderHome() {
+    renderSpot();
+    renderRows();
+    const msg = $("#spot-msg");
+    if (mapState.world) { msg.hidden = true; drawSpot(); return; }
+    try {
+      await loadWorld();
+      msg.hidden = true;
+      drawSpot();
+    } catch (e) {
+      msg.hidden = false;
+      msg.textContent = "지도를 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+    }
+  }
+  $("#view-home").addEventListener("click", e => {
+    const arrow = e.target.closest("[data-scroll]");
+    if (arrow) {
+      const r = arrow.closest(".row-sec").querySelector(".row");
+      r.scrollBy({ left: +arrow.dataset.scroll * r.clientWidth * 0.9, behavior: "smooth" });
+      return;
+    }
+    const t = e.target.closest(".tile");
+    if (t) { t.dataset.id ? openDetail(t.dataset.id) : editNote(t.dataset.note); return; }
+    if (e.target.closest("[data-start]")) { startNote(); return; }
+    const p = e.target.closest("#spot-svg path[data-iso]");
+    if (p && NAME[p.dataset.iso]) { mapState.sel = p.dataset.iso; location.hash = "#map"; }
+  });
+
   // ── 화면 전환 ──
-  const VIEWS = ["dogam", "map", "notes", "taste"];
+  const VIEWS = ["home", "dogam", "map", "notes", "taste"];
   function route() {
-    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dogam";
+    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "home";
     VIEWS.forEach(k => { $("#view-" + k).hidden = k !== v; });
     document.querySelectorAll(".tabs a").forEach(a => {
       if (a.dataset.view === v) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     });
     if (v === "map") renderMap();
+    if (v === "home") renderHome();
   }
-  window.addEventListener("hashchange", route);
+  window.addEventListener("hashchange", () => { route(); window.scrollTo(0, 0); });
 
   function refresh() {
-    renderFigs(); renderDogam(); renderNotes(); renderTaste();
+    renderDogam(); renderNotes(); renderTaste();
     if (!$("#view-map").hidden) renderMap();
+    if (!$("#view-home").hidden) renderHome();
   }
 
   // ── 이벤트 연결 ──
@@ -544,7 +671,7 @@
     view.cat = g.dataset.cat; view.region = "all"; view.q = ""; $("#q").value = "";
     renderChips(); renderDogam();
     location.hash = "#dogam";
-    $(".tabs").scrollIntoView({ block: "start" });
+    window.scrollTo(0, 0);
   }
   document.querySelectorAll(".bottle").forEach(g => {
     g.addEventListener("click", () => pickBottle(g));

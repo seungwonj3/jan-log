@@ -21,31 +21,29 @@ h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-h
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 small{color:var(--soft);font-weight:400}
 
-/* 첫 화면 */
-.hero{background:var(--green);color:#f4f1e6;padding-bottom:0}
-.hero-in{max-width:1240px;margin:0 auto;display:grid;gap:24px;align-items:end}
-@media(min-width:900px){.hero-in{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}}
-.intro{padding-bottom:clamp(16px,3vw,48px)}
-.hero h1{font-size:clamp(44px,7vw,72px);color:#fff}
-.lede{font-size:clamp(17px,2vw,20px);margin:12px 0 20px;color:#d7e4dc}
-.figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin:0 0 24px}
-.figs div{display:flex;flex-direction:column}
-.figs dt{font-size:14px;color:#a9c4b6}
-.figs dd{margin:0;font:400 clamp(28px,3.4vw,38px)/1.1 "Do Hyeon",sans-serif;color:var(--gold)}
-.shelf{width:100%;height:auto;display:block}
+/* 맨 위 막대 (로고 + 메뉴 + 기록 버튼) */
+.top{position:sticky;top:0;z-index:5;background:var(--green);padding:0 max(5vw,16px)}
+.top-in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:8px 20px;min-height:60px}
+.logo{font:400 30px/1 "Do Hyeon",sans-serif;color:var(--gold);text-decoration:none;flex:none}
+.tabs{display:flex;gap:2px;flex:1}
+.tabs a{flex:none;color:#cfe0d6;text-decoration:none;padding:8px 12px;font:400 18px "Do Hyeon",sans-serif;border-radius:999px}
+.tabs a:hover{color:#fff}
+.tabs a[aria-current=page]{color:#fff;background:rgba(255,255,255,.14)}
+.tabs a:focus-visible,.logo:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.add{flex:none;min-height:40px;padding:8px 16px}
+@media(max-width:720px){
+  .top-in{flex-wrap:wrap;padding-top:8px}
+  .tabs{order:3;flex-basis:100%;margin:0 -6px}
+  .add .add-txt{display:none}
+  .add{margin-left:auto;width:40px;padding:0;font-size:22px}
+}
+.shelf{width:100%;height:auto;display:block;background:var(--green);border-radius:20px}
 .bottle{cursor:pointer;outline:none;transition:transform .2s}
 .bottle:hover,.bottle:focus-visible{transform:translateY(-6px)}
 .bottle:focus-visible path,.bottle:focus-visible rect:first-of-type{stroke:var(--gold);stroke-width:3}
 .lbl-in,.lbl-dk{font:700 12px "Noto Sans KR",sans-serif;text-anchor:middle}
 .lbl-in{fill:#fff}.lbl-dk{fill:#333;font-size:10px}
 .shelf-lbl text{fill:#f6e7cf;font:15px "Do Hyeon",sans-serif;text-anchor:middle}
-
-/* 탭 */
-.tabs{position:sticky;top:0;z-index:5;background:var(--green2);padding:0 max(5vw,16px)}
-.tabs-in{max-width:1240px;margin:0 auto;display:flex;gap:4px}
-.tabs a{flex:none;color:#d7e4dc;text-decoration:none;padding:14px 18px;font:400 19px "Do Hyeon",sans-serif;border-bottom:4px solid transparent}
-.tabs a[aria-current=page]{color:#fff;border-color:var(--gold)}
-.tabs a:focus-visible{outline:2px solid var(--gold);outline-offset:-4px}
 
 /* 공통 컨트롤 */
 input,textarea,select{font:inherit;font-size:16px;color:var(--ink);background:var(--field);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;min-height:44px}
@@ -187,3 +185,54 @@ dialog::backdrop{background:rgba(5,20,14,.6)}
 .toast button{background:var(--gold);color:#1b1608;border:0;border-radius:999px;min-height:36px;padding:4px 14px;font:inherit;font-weight:700;cursor:pointer}
 
 @media(prefers-reduced-motion:reduce){.bottle{transition:none}.bottle:hover,.bottle:focus-visible{transform:none}}
+
+/* 홈 */
+.home{padding:clamp(16px,3vw,32px) max(5vw,16px) clamp(32px,5vw,64px)}
+.spot{position:relative;background:var(--green);color:#f4f1e6;border-radius:24px;overflow:hidden;display:grid}
+.spot-map{position:relative}
+.spot .map-svg .sea{fill:transparent}
+.spot .map-svg .land:not(.got){fill:#245441}
+.spot-info{position:relative;padding:4px 20px 22px;display:grid;gap:10px;align-content:end}
+.kicker{margin:0;font-size:15px;font-weight:700;letter-spacing:.04em;color:var(--gold)}
+.spot h1{font-size:clamp(32px,4.4vw,52px);color:#fff}
+.spot-last{margin:0;color:#d7e4dc;font-size:16px}
+.spot-figs{display:flex;flex-wrap:wrap;gap:8px 28px;margin:4px 0}
+.spot-figs div{display:flex;flex-direction:column-reverse}
+.spot-figs dt{font-size:14px;color:#a9c4b6}
+.spot-figs dd{margin:0;font:400 clamp(28px,3vw,38px)/1.1 "Do Hyeon",sans-serif;color:var(--gold)}
+.spot-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.btn.glass{background:rgba(255,255,255,.16);color:#fff;text-decoration:none}
+.btn.glass:hover{background:rgba(255,255,255,.24)}
+@media(min-width:900px){
+  .spot{min-height:460px}
+  .spot-map{position:absolute;inset:0 0 0 22%;display:flex;align-items:center}
+  .spot-map .map-svg{width:100%}
+  .spot-map::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,var(--green) 0%,rgba(18,59,44,.8) 14%,rgba(18,59,44,0) 40%);pointer-events:none}
+  .spot-info{padding:40px;max-width:560px;z-index:1}
+}
+.spot .map-msg{color:#d7e4dc}
+
+/* 옆으로 넘겨 보는 술 줄 */
+.row-sec{margin-top:clamp(28px,4vw,44px)}
+.row-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px}
+.row-head h2{font-size:clamp(24px,2.6vw,30px)}
+.row-sub{margin:4px 0 0;color:var(--soft);font-size:15px}
+.row-sub b{color:var(--ink)}
+.row-nav{display:none;gap:6px;flex:none}
+@media(hover:hover) and (min-width:720px){.row-nav{display:flex}}
+.arrow{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font-size:24px;line-height:1;cursor:pointer}
+.arrow:hover{background:var(--card)}
+.row{list-style:none;margin:0;padding:4px 2px 10px;display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:2px}
+.tile-li{flex:none;width:clamp(200px,24vw,260px);scroll-snap-align:start;display:flex;align-items:flex-end}
+.tile-li.ranked{width:clamp(250px,30vw,320px)}
+.rank{flex:none;width:68px;margin-right:-14px;font:400 120px/0.8 "Do Hyeon",sans-serif;color:var(--bg);-webkit-text-stroke:2px var(--soft);text-align:center;user-select:none}
+.tile{position:relative;flex:1;aspect-ratio:16/10;border:0;border-radius:14px;overflow:hidden;cursor:pointer;text-align:left;font:inherit;color:#fff;padding:0;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--c) 92%,#fff) 0%,var(--c) 45%,color-mix(in srgb,var(--c) 55%,#000) 100%);transition:transform .15s}
+.tile:hover{transform:translateY(-3px)}
+.tile:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.t-shape{position:absolute;right:8px;bottom:-6px;height:92%;width:auto;fill:rgba(255,255,255,.22)}
+.t-badge{position:absolute;top:10px;left:10px;font-size:13px;font-weight:700;background:rgba(0,0,0,.38);padding:2px 9px;border-radius:999px}
+.t-text{position:absolute;inset:auto 0 0 0;padding:28px 12px 10px;display:grid;gap:2px;background:linear-gradient(transparent,rgba(0,0,0,.55))}
+.t-name{font:400 22px/1.1 "Do Hyeon",sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.3)}
+.t-sub{font-size:13px;color:#f1f1ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.shelf-sec .shelf{margin-top:4px;height:clamp(200px,26vw,300px)}

@@ -12,122 +12,128 @@
 </head>
 <body>
 
-<header class="hero band">
-  <div class="hero-in">
-    <div class="intro">
-      <h1>잔로그</h1>
-      <p class="lede">세계의 술과 우리 술을 둘러보고,<br>마셔본 한 잔을 기록하는 나만의 술 도감</p>
-      <dl class="figs">
-        <div><dt>도감</dt><dd id="fig-drinks">0종</dd></div>
-        <div><dt>기록한 잔</dt><dd id="fig-notes">0잔</dd></div>
-        <div><dt>마셔본 나라</dt><dd id="fig-countries">0곳</dd></div>
-      </dl>
-      <button class="btn gold" id="hero-add" type="button">한 잔 기록하기</button>
-    </div>
-
-    <svg class="shelf" viewBox="0 0 640 290" role="group" aria-label="술 종류 선반. 병을 누르면 그 종류만 도감에서 봅니다">
-      <defs>
-        <radialGradient id="lamp" cx="50%" cy="20%" r="70%">
-          <stop offset="0" stop-color="#2c7356" stop-opacity=".9"/>
-          <stop offset="1" stop-color="#123b2c" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="glass" x1="0" x2="1">
-          <stop offset="0" stop-color="#fff" stop-opacity=".45"/>
-          <stop offset="1" stop-color="#fff" stop-opacity="0"/>
-        </linearGradient>
-      </defs>
-      <rect width="640" height="240" fill="url(#lamp)"/>
-
-      <g class="bottle" data-cat="trad" tabindex="0" role="button" aria-label="전통주 보기">
-        <ellipse cx="82" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
-        <path d="M52 240V140Q52 118 64 110V96H76V110Q88 118 88 140V240Z" fill="#f3efe4"/>
-        <rect x="61" y="84" width="18" height="14" rx="2" fill="#2f8a4a"/>
-        <rect x="52" y="160" width="36" height="42" fill="#2f8a4a"/>
-        <text x="70" y="186" class="lbl-in">탁</text>
-        <rect x="76" y="120" width="12" height="120" fill="#000" opacity=".1"/>
-        <rect x="56" y="122" width="6" height="110" rx="3" fill="url(#glass)"/>
-      </g>
-      <g class="bottle" data-cat="soju" tabindex="0" role="button" aria-label="소주·백주 보기">
-        <ellipse cx="162" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
-        <path d="M130 240V150Q130 128 143 118V80H157V118Q170 128 170 150V240Z" fill="#3e9b5a"/>
-        <rect x="141" y="68" width="18" height="14" rx="2" fill="#d8dcd9"/>
-        <rect x="130" y="168" width="40" height="38" fill="#f7f7f2"/>
-        <text x="150" y="192" class="lbl-dk">소주</text>
-        <rect x="158" y="130" width="12" height="110" fill="#000" opacity=".15"/>
-        <rect x="134" y="132" width="6" height="100" rx="3" fill="url(#glass)"/>
-      </g>
-      <g class="bottle" data-cat="sake" tabindex="0" role="button" aria-label="사케·황주 보기">
-        <ellipse cx="248" cy="240" rx="34" ry="4" fill="#000" opacity=".3"/>
-        <path d="M235 240C205 240 200 215 205 190C210 165 225 150 228 120C229 110 226 104 222 100H248C244 104 241 110 242 120C245 150 260 165 265 190C270 215 265 240 235 240Z" fill="#ece6d8"/>
-        <path d="M207 196H263" stroke="#2b4c8c" stroke-width="6"/>
-        <path d="M212 210H258" stroke="#2b4c8c" stroke-width="2"/>
-        <path d="M244 125C247 155 262 168 266 192C270 216 262 240 235 240C252 232 258 214 254 190C250 168 240 150 240 125Z" fill="#000" opacity=".1"/>
-        <path d="M276 240C272 240 270 228 270 222H292C292 228 290 240 286 240Z" fill="#ece6d8"/>
-      </g>
-      <g class="bottle" data-cat="whisky" tabindex="0" role="button" aria-label="위스키 보기">
-        <ellipse cx="342" cy="240" rx="34" ry="4" fill="#000" opacity=".3"/>
-        <rect x="302" y="130" width="56" height="110" rx="5" fill="#c98a2e"/>
-        <rect x="322" y="100" width="16" height="32" fill="#c98a2e"/>
-        <rect x="319" y="84" width="22" height="18" rx="3" fill="#5a3a22"/>
-        <rect x="308" y="160" width="44" height="46" fill="#f6efe0"/>
-        <text x="330" y="188" class="lbl-dk">WHISKY</text>
-        <rect x="342" y="130" width="16" height="110" fill="#000" opacity=".15"/>
-        <rect x="306" y="134" width="7" height="100" rx="3" fill="url(#glass)"/>
-      </g>
-      <g class="bottle" data-cat="wine" tabindex="0" role="button" aria-label="와인 보기">
-        <ellipse cx="432" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
-        <path d="M404 240V150Q404 122 414 112V62H426V112Q436 122 436 150V240Z" fill="#4a1424"/>
-        <rect x="412" y="54" width="16" height="26" rx="2" fill="#a52440"/>
-        <rect x="406" y="172" width="28" height="40" fill="#f4ede0"/>
-        <path d="M420 182l6 10h-12z" fill="#a52440"/>
-        <rect x="426" y="125" width="10" height="115" fill="#000" opacity=".2"/>
-        <rect x="407" y="128" width="5" height="105" rx="2" fill="url(#glass)"/>
-      </g>
-      <g class="bottle" data-cat="beer" tabindex="0" role="button" aria-label="맥주·사이더 보기">
-        <ellipse cx="512" cy="240" rx="24" ry="4" fill="#000" opacity=".3"/>
-        <path d="M484 240V160Q484 140 492 128Q495 118 495 104V86H505V104Q505 118 508 128Q516 140 516 160V240Z" fill="#6b3a12"/>
-        <rect x="492" y="78" width="16" height="9" rx="2" fill="#e8b923"/>
-        <ellipse cx="500" cy="190" rx="15" ry="17" fill="#e8b923"/>
-        <rect x="508" y="140" width="8" height="100" fill="#000" opacity=".2"/>
-        <rect x="487" y="145" width="5" height="88" rx="2" fill="url(#glass)"/>
-      </g>
-      <g class="bottle" data-cat="spirit" tabindex="0" role="button" aria-label="진·보드카·럼·아가베 보기">
-        <ellipse cx="598" cy="240" rx="28" ry="4" fill="#000" opacity=".3"/>
-        <path d="M562 240V138Q562 120 578 114V92H592V114Q608 120 608 138V240Z" fill="#bfe3e0" opacity=".85"/>
-        <rect x="575" y="78" width="20" height="16" rx="3" fill="#1f2a2a"/>
-        <rect x="566" y="166" width="38" height="40" fill="#fff"/>
-        <text x="585" y="191" class="lbl-dk">GIN</text>
-        <rect x="596" y="125" width="12" height="115" fill="#000" opacity=".08"/>
-        <rect x="566" y="128" width="6" height="104" rx="3" fill="url(#glass)"/>
-      </g>
-
-      <rect y="240" width="640" height="12" fill="#a06b3e"/>
-      <rect y="252" width="640" height="38" fill="#6e4426"/>
-      <g class="shelf-lbl">
-        <text x="70" y="277">막걸리</text>
-        <text x="150" y="277">소주</text>
-        <text x="245" y="277">사케</text>
-        <text x="330" y="277">위스키</text>
-        <text x="420" y="277">와인</text>
-        <text x="500" y="277">맥주</text>
-        <text x="585" y="277">진·럼</text>
-      </g>
-    </svg>
+<header class="top">
+  <div class="top-in">
+    <a class="logo" href="#home">잔로그</a>
+    <nav class="tabs scroll" aria-label="메뉴">
+      <a href="#home" data-view="home">홈</a>
+      <a href="#map" data-view="map">내 지도</a>
+      <a href="#notes" data-view="notes">시음 노트</a>
+      <a href="#dogam" data-view="dogam">도감</a>
+      <a href="#taste" data-view="taste">내 취향</a>
+    </nav>
+    <button class="btn gold add" id="hero-add" type="button" aria-label="한 잔 기록하기">＋<span class="add-txt">한 잔 기록</span></button>
   </div>
 </header>
 
-<nav class="tabs" aria-label="메뉴">
-  <div class="tabs-in scroll">
-    <a href="#dogam" data-view="dogam">도감</a>
-    <a href="#map" data-view="map">세계 지도</a>
-    <a href="#notes" data-view="notes">시음 노트</a>
-    <a href="#taste" data-view="taste">내 취향</a>
-  </div>
-</nav>
-
 <main>
+  <!-- 홈 -->
+  <section id="view-home" class="view home">
+    <div class="wrap">
+      <article class="spot" id="spot">
+        <div class="spot-map">
+          <svg class="map-svg" id="spot-svg" role="img" aria-label="내가 술을 마신 나라를 칠한 세계 지도"></svg>
+          <p class="map-msg" id="spot-msg" hidden></p>
+        </div>
+        <div class="spot-info" id="spot-info"></div>
+      </article>
+      <div id="rows"></div>
+      <section class="row-sec shelf-sec" aria-labelledby="shelf-h">
+        <div class="row-head"><div><h2 id="shelf-h">종류별로 둘러보기</h2><p class="row-sub">병을 누르면 그 종류만 도감에서 봐요</p></div></div>
+        <svg class="shelf" viewBox="0 0 640 290" role="group" aria-label="술 종류 선반. 병을 누르면 그 종류만 도감에서 봅니다">
+          <defs>
+            <radialGradient id="lamp" cx="50%" cy="20%" r="70%">
+              <stop offset="0" stop-color="#2c7356" stop-opacity=".9"/>
+              <stop offset="1" stop-color="#123b2c" stop-opacity="0"/>
+            </radialGradient>
+            <linearGradient id="glass" x1="0" x2="1">
+              <stop offset="0" stop-color="#fff" stop-opacity=".45"/>
+              <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
+          <rect width="640" height="240" fill="url(#lamp)"/>
+        
+          <g class="bottle" data-cat="trad" tabindex="0" role="button" aria-label="전통주 보기">
+            <ellipse cx="82" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
+            <path d="M52 240V140Q52 118 64 110V96H76V110Q88 118 88 140V240Z" fill="#f3efe4"/>
+            <rect x="61" y="84" width="18" height="14" rx="2" fill="#2f8a4a"/>
+            <rect x="52" y="160" width="36" height="42" fill="#2f8a4a"/>
+            <text x="70" y="186" class="lbl-in">탁</text>
+            <rect x="76" y="120" width="12" height="120" fill="#000" opacity=".1"/>
+            <rect x="56" y="122" width="6" height="110" rx="3" fill="url(#glass)"/>
+          </g>
+          <g class="bottle" data-cat="soju" tabindex="0" role="button" aria-label="소주·백주 보기">
+            <ellipse cx="162" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
+            <path d="M130 240V150Q130 128 143 118V80H157V118Q170 128 170 150V240Z" fill="#3e9b5a"/>
+            <rect x="141" y="68" width="18" height="14" rx="2" fill="#d8dcd9"/>
+            <rect x="130" y="168" width="40" height="38" fill="#f7f7f2"/>
+            <text x="150" y="192" class="lbl-dk">소주</text>
+            <rect x="158" y="130" width="12" height="110" fill="#000" opacity=".15"/>
+            <rect x="134" y="132" width="6" height="100" rx="3" fill="url(#glass)"/>
+          </g>
+          <g class="bottle" data-cat="sake" tabindex="0" role="button" aria-label="사케·황주 보기">
+            <ellipse cx="248" cy="240" rx="34" ry="4" fill="#000" opacity=".3"/>
+            <path d="M235 240C205 240 200 215 205 190C210 165 225 150 228 120C229 110 226 104 222 100H248C244 104 241 110 242 120C245 150 260 165 265 190C270 215 265 240 235 240Z" fill="#ece6d8"/>
+            <path d="M207 196H263" stroke="#2b4c8c" stroke-width="6"/>
+            <path d="M212 210H258" stroke="#2b4c8c" stroke-width="2"/>
+            <path d="M244 125C247 155 262 168 266 192C270 216 262 240 235 240C252 232 258 214 254 190C250 168 240 150 240 125Z" fill="#000" opacity=".1"/>
+            <path d="M276 240C272 240 270 228 270 222H292C292 228 290 240 286 240Z" fill="#ece6d8"/>
+          </g>
+          <g class="bottle" data-cat="whisky" tabindex="0" role="button" aria-label="위스키 보기">
+            <ellipse cx="342" cy="240" rx="34" ry="4" fill="#000" opacity=".3"/>
+            <rect x="302" y="130" width="56" height="110" rx="5" fill="#c98a2e"/>
+            <rect x="322" y="100" width="16" height="32" fill="#c98a2e"/>
+            <rect x="319" y="84" width="22" height="18" rx="3" fill="#5a3a22"/>
+            <rect x="308" y="160" width="44" height="46" fill="#f6efe0"/>
+            <text x="330" y="188" class="lbl-dk">WHISKY</text>
+            <rect x="342" y="130" width="16" height="110" fill="#000" opacity=".15"/>
+            <rect x="306" y="134" width="7" height="100" rx="3" fill="url(#glass)"/>
+          </g>
+          <g class="bottle" data-cat="wine" tabindex="0" role="button" aria-label="와인 보기">
+            <ellipse cx="432" cy="240" rx="26" ry="4" fill="#000" opacity=".3"/>
+            <path d="M404 240V150Q404 122 414 112V62H426V112Q436 122 436 150V240Z" fill="#4a1424"/>
+            <rect x="412" y="54" width="16" height="26" rx="2" fill="#a52440"/>
+            <rect x="406" y="172" width="28" height="40" fill="#f4ede0"/>
+            <path d="M420 182l6 10h-12z" fill="#a52440"/>
+            <rect x="426" y="125" width="10" height="115" fill="#000" opacity=".2"/>
+            <rect x="407" y="128" width="5" height="105" rx="2" fill="url(#glass)"/>
+          </g>
+          <g class="bottle" data-cat="beer" tabindex="0" role="button" aria-label="맥주·사이더 보기">
+            <ellipse cx="512" cy="240" rx="24" ry="4" fill="#000" opacity=".3"/>
+            <path d="M484 240V160Q484 140 492 128Q495 118 495 104V86H505V104Q505 118 508 128Q516 140 516 160V240Z" fill="#6b3a12"/>
+            <rect x="492" y="78" width="16" height="9" rx="2" fill="#e8b923"/>
+            <ellipse cx="500" cy="190" rx="15" ry="17" fill="#e8b923"/>
+            <rect x="508" y="140" width="8" height="100" fill="#000" opacity=".2"/>
+            <rect x="487" y="145" width="5" height="88" rx="2" fill="url(#glass)"/>
+          </g>
+          <g class="bottle" data-cat="spirit" tabindex="0" role="button" aria-label="진·보드카·럼·아가베 보기">
+            <ellipse cx="598" cy="240" rx="28" ry="4" fill="#000" opacity=".3"/>
+            <path d="M562 240V138Q562 120 578 114V92H592V114Q608 120 608 138V240Z" fill="#bfe3e0" opacity=".85"/>
+            <rect x="575" y="78" width="20" height="16" rx="3" fill="#1f2a2a"/>
+            <rect x="566" y="166" width="38" height="40" fill="#fff"/>
+            <text x="585" y="191" class="lbl-dk">GIN</text>
+            <rect x="596" y="125" width="12" height="115" fill="#000" opacity=".08"/>
+            <rect x="566" y="128" width="6" height="104" rx="3" fill="url(#glass)"/>
+          </g>
+        
+          <rect y="240" width="640" height="12" fill="#a06b3e"/>
+          <rect y="252" width="640" height="38" fill="#6e4426"/>
+          <g class="shelf-lbl">
+            <text x="70" y="277">막걸리</text>
+            <text x="150" y="277">소주</text>
+            <text x="245" y="277">사케</text>
+            <text x="330" y="277">위스키</text>
+            <text x="420" y="277">와인</text>
+            <text x="500" y="277">맥주</text>
+            <text x="585" y="277">진·럼</text>
+          </g>
+        </svg>
+      </section>
+    </div>
+  </section>
+
   <!-- 도감 -->
-  <section id="view-dogam" class="view band">
+  <section id="view-dogam" class="view band" hidden>
     <div class="wrap">
       <div class="tools">
         <label class="search">
