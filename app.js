@@ -73,7 +73,11 @@
   // 이름이 딱 맞는 브랜드 (여러 브랜드가 같이 쓰는 이름, 예: "참이슬"은 하나로 정하지 않음)
   const BRAND_BY_KEY = {};
   BR.forEach(b => b.keys.forEach(k => (BRAND_BY_KEY[k] ||= []).push(b)));
-  const findBrand = name => { const l = BRAND_BY_KEY[keyOf(name)]; return l && new Set(l).size === 1 ? l[0] : null; };
+  const findBrand = name => {
+    const k = keyOf(name), l = BRAND_BY_KEY[k];
+    if (!l) return null;
+    return l.find(b => keyOf(b.n) === k) || (new Set(l).size === 1 ? l[0] : null); // 제품 이름 그대로면 그 제품
+  };
   const brandPlace = b => (/^(스코틀랜드|북아일랜드)/.test(b.where) ? b.where : [NAME[b.c], b.where].filter(Boolean).join(" "));
   const noteBrand = n => findBrand(n.name);
   // 술의 나라: 브랜드 목록 → 도감 → 직접 고른 나라 순서로 찾습니다
@@ -214,7 +218,8 @@
     const q = inp.value.trim();
     // 이름을 끝까지 정확히 썼으면 목록을 닫고, "후레쉬"처럼 일부만 썼으면 전체 이름을 보여줍니다
     const exact = findDrink(q) || findBrand(q);
-    sug.list = q && !(exact && keyOf(exact.name || exact.n) === keyOf(q)) ? suggest(q) : [];
+    const found = q ? suggest(q) : [];
+    sug.list = exact && keyOf(exact.name || exact.n) === keyOf(q) && found.length < 2 ? [] : found;
     sug.at = -1;
     el.hidden = !sug.list.length;
     inp.setAttribute("aria-expanded", String(!el.hidden));
@@ -226,11 +231,11 @@
   function pickSug(i) {
     const it = sug.list[i];
     if (!it) return;
-    $("#f-name").value = it.label;
+    $("#f-name").value = sug.picked = it.label;
     hideSug(); renderHint();
   }
   $("#f-name").addEventListener("input", showSug);
-  $("#f-name").addEventListener("focus", showSug);
+  $("#f-name").addEventListener("focus", () => { if ($("#f-name").value !== sug.picked) showSug(); });
   $("#f-name").addEventListener("blur", () => setTimeout(hideSug, 150));
   $("#f-name").addEventListener("keydown", e => {
     if ($("#name-sug").hidden) return;
