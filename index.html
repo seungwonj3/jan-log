@@ -37,6 +37,13 @@
         </div>
         <div class="spot-info" id="spot-info"></div>
       </article>
+      <section class="trip" aria-labelledby="trip-h">
+        <h2 id="trip-h" class="sr">여행지 술 찾기</h2>
+        <label class="trip-search"><span class="sr">나라나 도시 검색</span>
+          <input id="trip-q" type="search" placeholder="어디로 떠나세요? 나라나 도시 (예: 일본, 오사카, Japan)" autocomplete="off" enterkeyhint="search">
+        </label>
+        <div id="trip-result"></div>
+      </section>
       <div id="rows"></div>
       <section class="row-sec shelf-sec" aria-labelledby="shelf-h">
         <div class="row-head"><div><h2 id="shelf-h">종류별로 둘러보기</h2><p class="row-sub">병을 누르면 그 종류만 도감에서 봐요</p></div></div>
@@ -143,6 +150,7 @@
         <div class="chips scroll" id="cat-chips" aria-label="종류"></div>
         <div class="chips scroll" id="region-chips" aria-label="지역"></div>
       </div>
+      <div id="dogam-trip"></div>
       <p class="count" id="dogam-count"></p>
       <div class="grid" id="dogam-grid"></div>
     </div>
@@ -246,6 +254,7 @@
 
 <script src="data/drinks.js"></script>
 <script src="data/countries.js"></script>
+<script src="data/must-try.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

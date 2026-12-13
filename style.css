@@ -236,3 +236,28 @@ dialog::backdrop{background:rgba(5,20,14,.6)}
 .t-name{font:400 22px/1.1 "Do Hyeon",sans-serif;text-shadow:0 1px 2px rgba(0,0,0,.3)}
 .t-sub{font-size:13px;color:#f1f1ea;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .shelf-sec .shelf{margin-top:4px;height:clamp(200px,26vw,300px)}
+
+/* 여행지 술 찾기 */
+.trip{margin-top:clamp(20px,3vw,28px);scroll-margin-top:84px}
+.trip-search input{min-height:56px;font-size:18px;border-radius:999px;padding:12px 22px 12px 50px;
+  background:var(--field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%235b6b63' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='M15.5 15.5 20 20'/%3E%3C/svg%3E") no-repeat 18px center}
+#trip-result:not(:empty){margin-top:14px;display:grid;gap:14px}
+#dogam-trip:not(:empty){margin-bottom:20px}
+.must{background:var(--card);border-radius:20px;padding:clamp(16px,2.4vw,24px)}
+.must-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px;margin-bottom:14px}
+.must-head .kicker{margin-bottom:4px}
+.must-head h2{font-size:clamp(26px,3vw,34px)}
+.must-sum{margin:6px 0 0;color:var(--soft)}
+.must-sum b{color:var(--ink)}
+.must-list{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.must-item{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;background:var(--bg);border-radius:14px;padding:14px;border:1.5px solid var(--line)}
+.must-item.done{border-color:color-mix(in srgb,var(--gold) 70%,var(--line))}
+.must-no{font:400 30px/1 "Do Hyeon",sans-serif;color:var(--gold);min-width:24px;text-align:center}
+.must-body h3{font-size:22px}
+.must-body .local{font:400 14px "Noto Sans KR",sans-serif;color:var(--soft);margin-left:4px}
+.must-body p{margin:4px 0 0;font-size:15px}
+.must-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pill{font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+.pill.got{background:var(--gold);border-color:var(--gold);color:#1b1608}
+.must-btns{grid-column:2;display:flex;gap:6px;margin-top:6px}
+.must-btns .btn{min-height:36px;padding:4px 14px;font-size:14px}

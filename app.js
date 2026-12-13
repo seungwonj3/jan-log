@@ -113,6 +113,8 @@
       (view.region === "all" || d.region === view.region) &&
       (!q || [d.name, d.en, d.country, d.base, d.taste, d.pair, ...d.tags].join(" ").toLowerCase().includes(q))
     );
+    // 나라나 도시를 검색하면 "○○에 가면 꼭 마셔봐야 할 술"을 위에 같이 보여줍니다
+    $("#dogam-trip").innerHTML = q ? findTrip(q).slice(0, 1).map(mustCard).join("") : "";
     $("#dogam-count").textContent = `${list.length}종`;
     $("#dogam-grid").innerHTML = list.length
       ? list.map(d => card(d)).join("")
@@ -525,6 +527,78 @@
     if (st) startNote("", st.dataset.start || undefined);
   });
 
+  // ── 여행지 술 찾기 (data/must-try.js) ──
+  // 나라 이름(한국어·영어)이나 도시 이름으로 "○○에 가면 꼭 마셔봐야 할 술"을 찾습니다.
+  const MUST = (Array.isArray(window.MUST_TRY) ? window.MUST_TRY : []).filter(m => NAME[m.code]);
+  const norm = s => String(s ?? "").toLowerCase().replace(/\s+/g, "");
+  // 검색어 → [{ m: 나라 자료, via: 찾은 도시 이름(없으면 null) }]
+  function findTrip(q) {
+    const s = norm(q);
+    if (!s) return [];
+    const aliasNames = m => Object.entries(window.COUNTRY_ALIASES || {}).filter(([, c]) => c === m.code).map(([n]) => n);
+    const hits = [];
+    for (const m of MUST) {
+      const names = [NAME[m.code], ...aliasNames(m), ...(m.en || [])].map(norm);
+      const city = (m.cities || []).find(c => norm(c).startsWith(s));
+      const exact = names.includes(s) || (m.cities || []).some(c => norm(c) === s);
+      if (names.some(n => n.startsWith(s))) hits.push({ m, via: null, score: exact ? 0 : 1 });
+      else if (city) hits.push({ m, via: city, score: exact ? 0 : 2 });
+    }
+    return hits.sort((a, b) => a.score - b.score).slice(0, 3);
+  }
+  // 이 술을 마셔본 기록 (도감 id나 이름이 같은 기록)
+  const triedMust = x => notes.filter(n => (x.id && n.drinkId === x.id) || norm(n.name) === norm(x.name));
+  function mustCard({ m, via }) {
+    const country = NAME[m.code];
+    const items = m.drinks.map(x => ({ x, d: x.id && byId[x.id], mine: triedMust(x) }));
+    const done = items.filter(i => i.mine.length).length;
+    return `<section class="must">
+      <div class="must-head">
+        <div><p class="kicker">${via ? `${esc(via)} · ` : ""}${esc(country)}</p>
+          <h2>${esc(country)}에 가면 꼭 마셔봐야 할 술</h2>
+          <p class="must-sum"><b>${items.length}가지</b> 중 <b>${done}가지</b> 마셔봤어요</p></div>
+      </div>
+      <ol class="must-list">${items.map(({ x, d, mine }, i) => {
+        const best = mine.length ? Math.max(...mine.map(n => n.rating || 0)) : 0;
+        return `<li class="must-item${mine.length ? " done" : ""}">
+          <span class="must-no">${i + 1}</span>
+          <div class="must-body">
+            <h3>${esc(x.name)} <span class="local">${esc(x.local || "")}</span></h3>
+            <p>${esc(x.what)}</p>
+            <div class="must-meta"><span class="pill">${esc(d && x.abv !== "칵테일" ? d.abv : x.abv)}</span>${d ? `<span class="pill cat"><i class="cat-dot" style="background:${catOf(d.cat).c}"></i>${esc(catOf(d.cat).n)}</span>` : ""}${mine.length ? `<span class="pill got">마셔봄 ★${best}</span>` : ""}</div>
+          </div>
+          <div class="must-btns">
+            ${d ? `<button class="btn ghost" type="button" data-id="${esc(d.id)}">도감</button>` : ""}
+            <button class="btn ${mine.length ? "ghost" : "green"}" type="button" data-log="${esc(d ? d.name : x.name)}" data-code="${esc(m.code)}">기록</button>
+          </div>
+        </li>`;
+      }).join("")}</ol>
+    </section>`;
+  }
+  function tripHtml(q) {
+    const hits = findTrip(q);
+    if (!q.trim()) return "";
+    if (!hits.length) return `<p class="empty">"${esc(q)}"에 맞는 나라를 아직 못 찾았어요. 지금은 술로 유명한 ${MUST.length}개 나라가 들어 있어요.</p>`;
+    return hits.map(mustCard).join("");
+  }
+  function renderTrip() { $("#trip-result").innerHTML = tripHtml($("#trip-q").value); }
+  // 홈에서 나라를 골라 검색창에 넣고 결과로 내려갑니다
+  function showTrip(code) {
+    if (location.hash !== "#home" && location.hash !== "") location.hash = "#home";
+    $("#trip-q").value = NAME[code] || "";
+    renderTrip();
+    setTimeout(() => $(".trip").scrollIntoView({ block: "start" }), 60);
+  }
+  $("#trip-q").addEventListener("input", renderTrip);
+  function onMustClick(e) {
+    const dd = e.target.closest(".must [data-id]");
+    const lg = e.target.closest("[data-log]");
+    if (dd) openDetail(dd.dataset.id);
+    if (lg) startNote(lg.dataset.log, lg.dataset.code);
+  }
+  $("#trip-result").addEventListener("click", onMustClick);
+  $("#dogam-trip").addEventListener("click", onMustClick);
+
   // ── 홈 ──
   // 맨 위에 큰 내 지도, 아래에 옆으로 넘겨 보는 술 줄들이 있습니다.
   const lastPlaced = () => notes.filter(drankIn).sort(byNewest)[0];
@@ -556,6 +630,16 @@
         ${badge}
         <span class="t-text"><span class="t-name">${esc(name)}</span><span class="t-sub">${esc(sub)}</span></span>
       </button></li>`;
+  }
+  // 나라 카드: 나라 이름과 꼭 마셔볼 술 이름들. 색은 첫 번째 술의 종류 색입니다.
+  function countryTile(m) {
+    const first = m.drinks.map(x => x.id && byId[x.id]).find(Boolean);
+    const color = first ? catOf(first.cat).c : "#2c7356";
+    return `<li class="tile-li"><button class="tile" type="button" data-trip="${esc(m.code)}" style="--c:${color}" aria-label="${esc(NAME[m.code])}에 가면 꼭 마셔봐야 할 술">
+      <svg class="t-shape" viewBox="0 0 60 120" aria-hidden="true"><path d="${shapeOf(first?.cat)}"/></svg>
+      <span class="t-badge">${m.drinks.length}가지</span>
+      <span class="t-text"><span class="t-name">${esc(NAME[m.code])}에 가면</span><span class="t-sub">${esc(m.drinks.map(x => x.name).join(", "))}</span></span>
+    </button></li>`;
   }
   function row(id, title, sub, items) {
     if (!items.length) return "";
@@ -595,21 +679,16 @@
     const reco = recommend(10);
     const top = Object.entries(tasteScore().tagScore).sort((a, b) => b[1] - a[1]).slice(0, 2).map(r => r[0]);
     const trending = (window.TRENDING || []).map(id => byId[id]).filter(Boolean);
-    // 아직 술을 마셔보지 않은 나라의 대표 술 (나라마다 한 가지, 한국은 집이니 뺍니다)
+    // 아직 술을 마셔보지 않은 나라 (한국은 집이니 뺍니다). 누르면 그 나라의 꼭 마셔볼 술이 나와요.
     const visited = new Set(["410", ...notes.map(drankIn).filter(Boolean)]);
-    const seen = new Set();
-    const nextTrip = D.filter(d => {
-      const k = d.country.split(" ")[0];
-      if (visited.has(codeFromName(k)) || seen.has(k)) return false;
-      seen.add(k); return true;
-    }).slice(0, 12);
+    const nextTrip = MUST.filter(m => !visited.has(m.code)).slice(0, 14);
     $("#rows").innerHTML = [
       row("row-recent", "최근에 마신 술", "내 기록 최신순", recent.map(n => tile({ note: n }))),
       reco.length
         ? row("row-reco", "내 취향 추천", `좋아한 맛 <b>${top.map(esc).join(", ")}</b>이 겹치는, 아직 안 마셔본 술`, reco.map(x => tile({ d: x.d })))
         : row("row-reco", "처음이라면 이 술부터", "도감에서 고른 입문하기 좋은 술", STARTERS.map(id => byId[id]).filter(Boolean).map(d => tile({ d }))),
       row("row-hot", "지금 뜨는 술", "잔로그가 고른 요즘 주목받는 술이에요. 여러 사람의 기록이 모이면 실제 순위로 바뀌어요.", trending.map((d, i) => tile({ d, rank: i + 1 }))),
-      row("row-trip", "다음 여행지의 술", "아직 술을 마셔보지 않은 나라의 대표 술", nextTrip.map(d => tile({ d })))
+      row("row-trip", "다음 여행지의 술", "아직 술을 마셔보지 않은 나라에서 꼭 마셔봐야 할 술", nextTrip.map(m => countryTile(m)))
     ].join("");
   }
 
@@ -635,7 +714,7 @@
       return;
     }
     const t = e.target.closest(".tile");
-    if (t) { t.dataset.id ? openDetail(t.dataset.id) : editNote(t.dataset.note); return; }
+    if (t) { t.dataset.trip ? showTrip(t.dataset.trip) : t.dataset.id ? openDetail(t.dataset.id) : editNote(t.dataset.note); return; }
     if (e.target.closest("[data-start]")) { startNote(); return; }
     const p = e.target.closest("#spot-svg path[data-iso]");
     if (p && NAME[p.dataset.iso]) { mapState.sel = p.dataset.iso; location.hash = "#map"; }
