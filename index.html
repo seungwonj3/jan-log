@@ -9,6 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <link rel="stylesheet" href="style.css">
+<script>/* 저장해 둔 밝기 설정을 화면이 그려지기 전에 적용 (깜빡임 방지) */try{var t=localStorage.getItem("janlog.theme.v1");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 
@@ -22,6 +23,7 @@
       <a href="#dogam" data-view="dogam">도감</a>
       <a href="#taste" data-view="taste">내 취향</a>
     </nav>
+    <button class="theme-btn" id="theme" type="button"></button>
     <button class="btn gold add" id="hero-add" type="button" aria-label="한 잔 기록하기">＋<span class="add-txt">한 잔 기록</span></button>
   </div>
 </header>
@@ -37,6 +39,7 @@
         </div>
         <div class="spot-info" id="spot-info"></div>
       </article>
+      <section class="prog" id="prog" aria-labelledby="prog-h"></section>
       <div class="nudge" id="backup-nudge" role="status" hidden></div>
       <section class="trip" aria-labelledby="trip-h">
         <h2 id="trip-h" class="sr">여행지 술 찾기</h2>

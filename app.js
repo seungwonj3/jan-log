@@ -861,6 +861,70 @@
       <div class="spot-btns"><button class="btn gold" type="button" data-start="">＋ 첫 잔 기록하기</button><a class="btn glass" href="#dogam">도감 둘러보기</a></div>`;
   }
 
+  // ── 진행률과 배지 ──
+  // 나라 목록(data/countries.js)의 190곳과 대륙 묶음으로 계산합니다. 따로 저장하지 않고 기록에서 매번 셉니다.
+  const CONTS = (Array.isArray(window.CONTINENTS) ? window.CONTINENTS : []).map(([k, n, codes]) => ({ k, n, codes: codes.filter(c => NAME[c]) }));
+  const CONT_OF = Object.fromEntries(CONTS.flatMap(c => c.codes.map(code => [code, c.k])));
+  const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+  function progressStats() {
+    const visited = new Set(notes.map(drankIn).filter(Boolean));
+    const cities = new Set(notes.filter(n => drankIn(n) && n.city).map(n => n.drankIn + "|" + n.city.trim().toLowerCase()));
+    const conts = CONTS.map(c => ({ ...c, got: c.codes.filter(code => visited.has(code)).length }));
+    // 꼭 마셔볼 술: 나라별로 몇 개를 마셨는지, 그리고 그 나라에서 직접 마신 적이 있는지
+    const must = MUST.map(m => {
+      const mine = m.drinks.map(x => triedMust(x));
+      return { m, done: mine.filter(a => a.length).length, total: m.drinks.length, local: mine.some(a => a.some(n => drankIn(n) === m.code)) };
+    });
+    const best = must.reduce((b, x) => (x.done / x.total > (b ? b.done / b.total : -1) ? x : b), null);
+    return { visited, cities, conts, must, best };
+  }
+  function badgeList(s) {
+    const v = s.visited.size, contN = s.conts.filter(c => c.got).length;
+    const abroad = [...s.visited].some(c => c !== "410");
+    const local = s.must.filter(x => x.local).length;
+    const full = s.must.filter(x => x.done && x.done === x.total).length;
+    const b = (mark, name, how, now, goal, hint) => ({ mark, name, how, hint, now: Math.min(now, goal), goal, got: now >= goal });
+    return [
+      b("첫", "첫 잔", "첫 기록 남기기", notes.length, 1),
+      b("✈", "첫 해외 잔", "한국 밖에서 한 잔", abroad ? 1 : 0, 1),
+      b("5", "5개국", "5개 나라에서 마시기", v, 5),
+      b("10", "10개국", "10개 나라에서 마시기", v, 10),
+      b("25", "25개국", "25개 나라에서 마시기", v, 25),
+      b("3", "세 대륙", "3개 대륙에서 마시기", contN, 3),
+      b("6", "여섯 대륙", "모든 대륙에서 마시기", contN, 6),
+      b("10", "도시 열 곳", "10개 도시에서 마시기", s.cities.size, 10),
+      b("현", "현지의 맛", "그 나라에서 그 나라의 꼭 마셔볼 술 한 잔", local, 1),
+      b("완", "나라 완주", "한 나라의 꼭 마셔볼 술 모두 마시기", full, 1, s.best && s.best.done ? `${NAME[s.best.m.code]} ${s.best.done}/${s.best.total}` : "")
+    ];
+  }
+  function renderProgress() {
+    const s = progressStats();
+    const total = CONTS.reduce((t, c) => t + c.codes.length, 0) || COUNTRY_LIST.length;
+    const v = s.visited.size, p = pct(v, total);
+    const badges = badgeList(s), got = badges.filter(x => x.got).length;
+    $("#prog").innerHTML = `
+      <div class="prog-main">
+        <h2 id="prog-h" class="kicker">세계 일주 진행률</h2>
+        <p class="prog-big"><b>${v}</b>곳 <span>/ ${total}곳 · ${p}%</span></p>
+        <div class="bar" role="img" aria-label="${total}곳 중 ${v}곳, ${p}퍼센트"><i style="width:${v ? Math.max(p, 1) : 0}%"></i></div>
+        <ul class="conts">${s.conts.map(c => `
+          <li class="${c.got ? "on" : ""}"><span>${esc(c.n)}</span><b>${c.got}<small>/${c.codes.length}</small></b>
+            <div class="bar sm"><i style="width:${c.got ? Math.max(pct(c.got, c.codes.length), 2) : 0}%"></i></div></li>`).join("")}
+        </ul>
+        <p class="prog-note">지도에 있는 나라·지역 ${total}곳 기준</p>
+      </div>
+      <div class="prog-badges">
+        <h2 class="kicker">배지 <span>${got}/${badges.length}</span></h2>
+        <ul class="badges">${badges.map(x => `
+          <li class="badge ${x.got ? "got" : ""}" title="${esc(x.how)}">
+            <span class="b-mark" aria-hidden="true">${esc(x.mark)}</span>
+            <b>${esc(x.name)}</b>
+            <small>${x.got ? "받음" : x.hint ? esc(x.hint) : x.goal > 1 ? `${x.now}/${x.goal}` : esc(x.how)}</small>
+          </li>`).join("")}
+        </ul>
+      </div>`;
+  }
+
   function renderRows() {
     const recent = notes.slice().sort(byNewest).slice(0, 12);
     const reco = recommend(10);
@@ -881,6 +945,7 @@
 
   async function renderHome() {
     renderNudge();
+    renderProgress();
     renderSpot();
     renderRows();
     const msg = $("#spot-msg");
@@ -945,6 +1010,32 @@
     g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickBottle(g); } });
   });
   $("#hero-add").addEventListener("click", () => startNote());
+
+  // ── 밝은/어두운 화면 ──
+  // 기기 설정 따라가기 → 밝게 → 어둡게 순서로 바뀝니다. 고른 것은 "janlog.theme.v1"에 기억합니다.
+  const THEME_KEY = "janlog.theme.v1";
+  const THEMES = {
+    auto: { next: "light", label: "기기 설정 따라가는 중", icon: '<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor" stroke="none"/>' },
+    light: { next: "dark", label: "밝은 화면", icon: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>' },
+    dark: { next: "auto", label: "어두운 화면", icon: '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>' }
+  };
+  function applyTheme(t) {
+    const th = THEMES[t] ? t : "auto";
+    if (th === "auto") delete document.documentElement.dataset.theme;
+    else document.documentElement.dataset.theme = th;
+    const btn = $("#theme"), nx = THEMES[THEMES[th].next];
+    btn.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${THEMES[th].icon}</svg>`;
+    btn.setAttribute("aria-label", `화면 밝기: ${THEMES[th].label}. 누르면 ${nx.label.replace(" 따라가는 중", " 따라가기")}`);
+    btn.title = btn.getAttribute("aria-label");
+    btn.dataset.mode = th;
+  }
+  $("#theme").addEventListener("click", () => {
+    const next = THEMES[$("#theme").dataset.mode || "auto"].next;
+    try { next === "auto" ? localStorage.removeItem(THEME_KEY) : localStorage.setItem(THEME_KEY, next); } catch (e) { /* 기억 못 해도 지금 화면은 바뀜 */ }
+    applyTheme(next);
+    toast(next === "auto" ? "기기 설정에 맞춰 밝기가 바뀌어요." : next === "light" ? "밝은 화면으로 바꿨어요." : "어두운 화면으로 바꿨어요.");
+  });
+  try { applyTheme(localStorage.getItem(THEME_KEY) || "auto"); } catch (e) { applyTheme("auto"); }
 
   // ── 시작 ──
   $("#country-list").innerHTML = COUNTRY_LIST.map(([, n]) => n).sort((a, b) => a.localeCompare(b, "ko")).map(n => `<option value="${esc(n)}"></option>`).join("");
