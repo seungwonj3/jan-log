@@ -1,0 +1,375 @@
+// 잔로그 기능 전체
+// 시음 기록은 이 브라우저의 localStorage("janlog.notes.v1")에 저장됩니다.
+{
+  const D = Array.isArray(window.DRINKS) ? window.DRINKS : [];
+  const KEY = "janlog.notes.v1";
+
+  const CATS = [
+    { k: "all", n: "모든 종류" },
+    { k: "trad", n: "전통주", c: "#2f8a4a" },
+    { k: "soju", n: "소주·백주", c: "#3e9b5a" },
+    { k: "sake", n: "사케·황주", c: "#7d8fbf" },
+    { k: "whisky", n: "위스키", c: "#c98a2e" },
+    { k: "wine", n: "와인", c: "#a52440" },
+    { k: "beer", n: "맥주·사이더", c: "#e8b923" },
+    { k: "brandy", n: "브랜디", c: "#8a5a34" },
+    { k: "spirit", n: "진·보드카·럼·아가베", c: "#5fb3ad" },
+    { k: "liqueur", n: "리큐르", c: "#c2577a" }
+  ];
+  const REGIONS = [
+    { k: "all", n: "모든 지역" },
+    { k: "kr", n: "한국" },
+    { k: "asia", n: "아시아" },
+    { k: "europe", n: "유럽" },
+    { k: "america", n: "아메리카" },
+    { k: "etc", n: "오세아니아·아프리카" }
+  ];
+  const TAGS = ["달콤", "새콤", "쌉쌀", "스모키", "과일향", "꽃향", "곡물향", "고소", "묵직", "깔끔", "탄산", "향신료"];
+
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const byId = Object.fromEntries(D.map(d => [d.id, d]));
+  const catOf = k => CATS.find(c => c.k === k) || { n: "기타", c: "#999" };
+
+  // ── 저장 ──
+  function load() {
+    try {
+      const v = JSON.parse(localStorage.getItem(KEY) || "[]");
+      return Array.isArray(v) ? v.filter(n => n && typeof n.name === "string") : [];
+    } catch (e) { return []; }
+  }
+  function persist() {
+    try { localStorage.setItem(KEY, JSON.stringify(notes)); }
+    catch (e) { toast("이 브라우저에서는 저장할 수 없어요. 백업 파일로 보관해 주세요."); }
+  }
+  function today() {
+    const t = new Date();
+    return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  }
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const findDrink = name => {
+    const s = name.trim().toLowerCase();
+    return D.find(d => d.name.toLowerCase() === s || d.en.toLowerCase() === s);
+  };
+  const noteDrink = n => (n.drinkId && byId[n.drinkId]) || null;
+  const noteTags = n => (n.tags && n.tags.length ? n.tags : (noteDrink(n)?.tags || []));
+  const stars = r => "★".repeat(r) + "☆".repeat(5 - r);
+
+  let notes = load();
+  const view = { cat: "all", region: "all", q: "" };
+  const form = { id: null, rating: 0, tags: new Set() };
+
+  // ── 알림 (되돌리기 포함) ──
+  let toastTimer;
+  function toast(msg, undo) {
+    const el = $("#toast");
+    el.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button type="button">되돌리기</button>' : ""}`;
+    el.hidden = false;
+    if (undo) el.querySelector("button").onclick = () => { undo(); el.hidden = true; };
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 5000);
+  }
+
+  // ── 첫 화면 숫자 ──
+  function renderFigs() {
+    const countries = new Set(notes.map(n => noteDrink(n)?.country.split(" ")[0]).filter(Boolean));
+    $("#fig-drinks").textContent = `${D.length}종`;
+    $("#fig-notes").textContent = `${notes.length}잔`;
+    $("#fig-countries").textContent = `${countries.size}곳`;
+  }
+
+  // ── 도감 ──
+  function triedInfo(id) {
+    const mine = notes.filter(n => n.drinkId === id);
+    if (!mine.length) return null;
+    const avg = mine.reduce((s, n) => s + (n.rating || 0), 0) / mine.length;
+    return { count: mine.length, avg };
+  }
+  function card(d, extra = "") {
+    const t = triedInfo(d.id);
+    const c = catOf(d.cat);
+    return `<button class="card" type="button" data-id="${esc(d.id)}">
+      ${t ? `<span class="tried">마셔봄 ★${t.avg.toFixed(1)}</span>` : ""}
+      <h3>${esc(d.name)}</h3>
+      <span class="en">${esc(d.en)}</span>
+      <span class="meta"><span><i class="cat-dot" style="background:${c.c}"></i>${esc(c.n)}</span><span>${esc(d.country)}</span><span class="abv">${esc(d.abv)}</span></span>
+      <span class="tags">${d.tags.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</span>
+      ${extra}
+    </button>`;
+  }
+  function renderChips() {
+    $("#cat-chips").innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${c.k}" aria-pressed="${view.cat === c.k}">${esc(c.n)}</button>`).join("");
+    $("#region-chips").innerHTML = REGIONS.map(r => `<button type="button" class="chip" data-region="${r.k}" aria-pressed="${view.region === r.k}">${esc(r.n)}</button>`).join("");
+  }
+  function renderDogam() {
+    const q = view.q.trim().toLowerCase();
+    const list = D.filter(d =>
+      (view.cat === "all" || d.cat === view.cat) &&
+      (view.region === "all" || d.region === view.region) &&
+      (!q || [d.name, d.en, d.country, d.base, d.taste, d.pair, ...d.tags].join(" ").toLowerCase().includes(q))
+    );
+    $("#dogam-count").textContent = `${list.length}종`;
+    $("#dogam-grid").innerHTML = list.length
+      ? list.map(d => card(d)).join("")
+      : `<p class="empty">조건에 맞는 술이 없어요. 검색어나 필터를 바꿔 보세요.</p>`;
+  }
+
+  // ── 상세 창 ──
+  function openDetail(id) {
+    const d = byId[id];
+    if (!d) return;
+    const mine = notes.filter(n => n.drinkId === id).sort((a, b) => b.date.localeCompare(a.date));
+    $("#detail-body").innerHTML = `
+      <div class="d-head">
+        <h2>${esc(d.name)}</h2><div class="en">${esc(d.en)} · ${esc(d.country)}</div>
+        <button class="d-close" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="d-body">
+        <dl>
+          <dt>종류</dt><dd>${esc(catOf(d.cat).n)}</dd>
+          <dt>도수</dt><dd>${esc(d.abv)}</dd>
+          <dt>원료</dt><dd>${esc(d.base)}</dd>
+          <dt>맛</dt><dd>${esc(d.taste)}</dd>
+          <dt>안주</dt><dd>${esc(d.pair)}</dd>
+        </dl>
+        <div class="tags">${d.tags.map(x => `<span class="tag">${esc(x)}</span>`).join("")}</div>
+        ${mine.length ? `<div class="d-notes"><h3>내 기록 ${mine.length}잔</h3><ul>${mine.map(n =>
+          `<li>${esc(n.date)} <span style="color:var(--gold)">${stars(n.rating || 0)}</span> ${esc(n.memo || "")}</li>`).join("")}</ul></div>` : ""}
+        <div class="actions"><button class="btn green" type="button" id="d-add">이 술 기록하기</button></div>
+      </div>`;
+    const dlg = $("#detail");
+    dlg.querySelector(".d-close").onclick = () => dlg.close();
+    $("#d-add").onclick = () => { dlg.close(); startNote(d.name); };
+    dlg.showModal();
+  }
+  $("#detail").addEventListener("click", e => { if (e.target.id === "detail") e.target.close(); });
+
+  // ── 시음 노트 입력 ──
+  const hint = document.createElement("small");
+  hint.id = "f-hint";
+  $("#f-name").closest("label").append(hint);
+
+  function renderForm() {
+    $("#f-stars").innerHTML = [1, 2, 3, 4, 5].map(i =>
+      `<button type="button" class="star ${i <= form.rating ? "on" : ""}" role="radio" aria-checked="${i === form.rating}" aria-label="${i}점" data-r="${i}">★</button>`).join("");
+    $("#f-tags").innerHTML = TAGS.map(t =>
+      `<button type="button" class="chip" data-tag="${t}" aria-pressed="${form.tags.has(t)}">${t}</button>`).join("");
+    const d = findDrink($("#f-name").value);
+    hint.textContent = d ? `도감: ${d.country} · ${d.abv} · ${d.taste}` : "";
+    $("#form-title").textContent = form.id ? "기록 고치기" : "한 잔 기록하기";
+    $("#f-save").textContent = form.id ? "고친 내용 저장" : "저장";
+    $("#f-cancel").hidden = !form.id;
+  }
+  function resetForm() {
+    form.id = null; form.rating = 0; form.tags = new Set();
+    $("#note-form").reset();
+    $("#f-date").value = today();
+    renderForm();
+  }
+  function startNote(name = "") {
+    resetForm();
+    $("#f-name").value = name;
+    renderForm();
+    location.hash = "#notes";
+    setTimeout(() => (name ? $("#f-stars .star") : $("#f-name")).focus(), 50);
+  }
+  function editNote(id) {
+    const n = notes.find(x => x.id === id);
+    if (!n) return;
+    form.id = id; form.rating = n.rating || 0; form.tags = new Set(n.tags || []);
+    $("#f-name").value = n.name; $("#f-date").value = n.date;
+    $("#f-place").value = n.place || ""; $("#f-memo").value = n.memo || "";
+    renderForm();
+    $("#note-form").scrollIntoView({ block: "start" });
+    $("#f-name").focus();
+  }
+
+  $("#f-stars").addEventListener("click", e => {
+    const b = e.target.closest(".star");
+    if (!b) return;
+    const r = +b.dataset.r;
+    form.rating = form.rating === r ? 0 : r;
+    renderForm();
+    $(`#f-stars [data-r="${r}"]`).focus();
+  });
+  $("#f-tags").addEventListener("click", e => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    const t = b.dataset.tag;
+    form.tags.has(t) ? form.tags.delete(t) : form.tags.add(t);
+    b.setAttribute("aria-pressed", form.tags.has(t));
+  });
+  $("#f-name").addEventListener("input", () => {
+    const d = findDrink($("#f-name").value);
+    hint.textContent = d ? `도감: ${d.country} · ${d.abv} · ${d.taste}` : "";
+  });
+  $("#f-cancel").addEventListener("click", resetForm);
+
+  $("#note-form").addEventListener("submit", e => {
+    e.preventDefault();
+    const name = $("#f-name").value.trim();
+    if (!name) return;
+    if (!form.rating) { toast("별점을 골라 주세요."); $("#f-stars .star").focus(); return; }
+    const d = findDrink(name);
+    const data = {
+      name: d ? d.name : name,
+      drinkId: d ? d.id : null,
+      date: $("#f-date").value || today(),
+      place: $("#f-place").value.trim(),
+      rating: form.rating,
+      tags: [...form.tags],
+      memo: $("#f-memo").value.trim()
+    };
+    if (form.id) {
+      notes = notes.map(n => n.id === form.id ? { ...n, ...data, updated: Date.now() } : n);
+      toast("기록을 고쳤어요.");
+    } else {
+      notes.push({ id: newId(), ...data, created: Date.now() });
+      toast(`${data.name} 한 잔을 기록했어요.`);
+    }
+    persist(); resetForm(); refresh();
+  });
+
+  // ── 내 기록 목록 ──
+  function renderNotes() {
+    const q = $("#note-q").value.trim().toLowerCase();
+    const list = notes
+      .filter(n => !q || [n.name, n.place, n.memo, ...(n.tags || [])].join(" ").toLowerCase().includes(q))
+      .sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
+    $("#note-list").innerHTML = list.length ? list.map(n => {
+      const d = noteDrink(n);
+      return `<li class="note">
+        <div class="note-top"><h3>${esc(n.name)}</h3><span class="rate" aria-label="${n.rating}점">${stars(n.rating || 0)}</span></div>
+        <span class="when">${esc(n.date)}${n.place ? " · " + esc(n.place) : ""}${d ? " · " + esc(d.country) + " " + esc(d.abv) : ""}</span>
+        ${n.tags && n.tags.length ? `<div class="tags">${n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+        ${n.memo ? `<p>${esc(n.memo)}</p>` : ""}
+        <div class="btns"><button class="btn ghost" type="button" data-edit="${esc(n.id)}">고치기</button><button class="btn danger" type="button" data-del="${esc(n.id)}">지우기</button></div>
+      </li>`;
+    }).join("") : `<li class="empty">${notes.length ? "검색에 맞는 기록이 없어요." : "아직 기록이 없어요. 왼쪽에서 첫 잔을 기록해 보세요."}</li>`;
+  }
+  $("#note-q").addEventListener("input", renderNotes);
+  $("#note-list").addEventListener("click", e => {
+    const ed = e.target.closest("[data-edit]");
+    const del = e.target.closest("[data-del]");
+    if (ed) editNote(ed.dataset.edit);
+    if (del) {
+      const id = del.dataset.del;
+      const idx = notes.findIndex(n => n.id === id);
+      if (idx < 0) return;
+      const [gone] = notes.splice(idx, 1);
+      if (form.id === id) resetForm();
+      persist(); refresh();
+      toast(`${gone.name} 기록을 지웠어요.`, () => { notes.splice(idx, 0, gone); persist(); refresh(); });
+    }
+  });
+
+  // ── 백업 ──
+  $("#export").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify(notes, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `janlog-backup-${today()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  });
+  $("#import").addEventListener("change", async e => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const arr = JSON.parse(await f.text());
+      if (!Array.isArray(arr)) throw 0;
+      const have = new Set(notes.map(n => n.id));
+      const add = arr.filter(n => n && typeof n.name === "string" && typeof n.date === "string" && !have.has(n.id))
+        .map(n => ({ ...n, id: n.id || newId(), rating: Math.min(5, Math.max(0, +n.rating || 0)), tags: Array.isArray(n.tags) ? n.tags.filter(t => typeof t === "string") : [] }));
+      notes.push(...add); persist(); refresh();
+      toast(add.length ? `기록 ${add.length}개를 불러왔어요.` : "새로 불러올 기록이 없어요.");
+    } catch (err) { toast("백업 파일을 읽지 못했어요."); }
+  });
+
+  // ── 내 취향 ──
+  function bars(rows) {
+    const max = Math.max(1, ...rows.map(r => r[1]));
+    return `<div class="bars">${rows.map(([label, n], i) =>
+      `<div class="bar ${i === 0 ? "top" : ""}"><span>${esc(label)}</span><span class="track"><span class="fill" style="width:${(n / max) * 100}%;display:block"></span></span><span class="n">${n}</span></div>`).join("")}</div>`;
+  }
+  function renderTaste() {
+    const el = $("#taste-body");
+    if (!notes.length) {
+      el.innerHTML = `<div class="empty"><p>기록이 쌓이면 어떤 술을 좋아하는지 여기서 알려드려요.</p><button class="btn green" type="button" id="taste-start">첫 잔 기록하기</button></div>`;
+      $("#taste-start").onclick = () => startNote();
+      return;
+    }
+    const liked = notes.filter(n => n.rating >= 4);
+    const base = liked.length ? liked : notes;
+    const tagScore = {};
+    base.forEach(n => noteTags(n).forEach(t => { tagScore[t] = (tagScore[t] || 0) + 1; }));
+    const tagRows = Object.entries(tagScore).sort((a, b) => b[1] - a[1]).slice(0, 8);
+    const catCount = {};
+    notes.forEach(n => { const k = catOf(noteDrink(n)?.cat).n; catCount[k] = (catCount[k] || 0) + 1; });
+    const catRows = Object.entries(catCount).sort((a, b) => b[1] - a[1]);
+    const avg = notes.reduce((s, n) => s + (n.rating || 0), 0) / notes.length;
+    const countries = new Set(notes.map(n => noteDrink(n)?.country.split(" ")[0]).filter(Boolean));
+    const tried = new Set(notes.map(n => n.drinkId).filter(Boolean));
+    const top = tagRows.slice(0, 2).map(r => r[0]);
+
+    const reco = D.filter(d => !tried.has(d.id))
+      .map(d => ({ d, s: d.tags.reduce((s, t) => s + (tagScore[t] || 0), 0), hit: d.tags.filter(t => tagScore[t]) }))
+      .filter(x => x.s > 0).sort((a, b) => b.s - a.s || b.hit.length - a.hit.length).slice(0, 6);
+
+    el.innerHTML = `
+      <p class="verdict">${top.length ? `${liked.length ? "높은 별점을 준 술" : "지금까지 마신 술"}에서 가장 많이 느낀 맛은 <em>${top.map(esc).join("</em>, <em>")}</em>이에요.` : "맛을 골라 기록하면 취향을 분석해 드려요."}</p>
+      <div class="taste-top">
+        <div class="big"><b>${notes.length}잔</b>기록</div>
+        <div class="big"><b>★${avg.toFixed(1)}</b>평균 별점</div>
+        <div class="big"><b>${countries.size}곳</b>마셔본 나라</div>
+        <div class="big"><b>${Math.round((tried.size / Math.max(1, D.length)) * 100)}%</b>도감 달성 (${tried.size}/${D.length})</div>
+      </div>
+      <div class="taste-cols">
+        <div><h2>좋아하는 맛</h2><p class="sub">${liked.length ? "별점 4점 이상 준 술 기준" : "아직 4점 이상이 없어 전체 기록 기준"}</p>${tagRows.length ? bars(tagRows) : '<p class="sub">맛 기록이 없어요.</p>'}</div>
+        <div><h2>많이 마신 종류</h2><p class="sub">전체 기록 기준</p>${bars(catRows)}</div>
+      </div>
+      <div class="reco"><h2>다음에 마셔볼 술</h2><p class="sub" style="color:var(--soft)">좋아하는 맛이 겹치는, 아직 안 마셔본 술</p>
+        ${reco.length ? `<div class="grid">${reco.map(x => card(x.d, `<span class="meta">겹치는 맛: ${esc(x.hit.join(", "))}</span>`)).join("")}</div>` : '<p class="sub">추천할 술을 찾지 못했어요. 맛을 골라 기록해 보세요.</p>'}
+      </div>`;
+  }
+
+  // ── 화면 전환 ──
+  const VIEWS = ["dogam", "notes", "taste"];
+  function route() {
+    const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "dogam";
+    VIEWS.forEach(k => { $("#view-" + k).hidden = k !== v; });
+    document.querySelectorAll(".tabs a").forEach(a => {
+      if (a.dataset.view === v) a.setAttribute("aria-current", "page");
+      else a.removeAttribute("aria-current");
+    });
+  }
+  window.addEventListener("hashchange", route);
+
+  function refresh() { renderFigs(); renderDogam(); renderNotes(); renderTaste(); }
+
+  // ── 이벤트 연결 ──
+  $("#q").addEventListener("input", e => { view.q = e.target.value; renderDogam(); });
+  $("#cat-chips").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) { view.cat = b.dataset.cat; renderChips(); renderDogam(); } });
+  $("#region-chips").addEventListener("click", e => { const b = e.target.closest("[data-region]"); if (b) { view.region = b.dataset.region; renderChips(); renderDogam(); } });
+  document.addEventListener("click", e => { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); });
+
+  function pickBottle(g) {
+    view.cat = g.dataset.cat; view.region = "all"; view.q = ""; $("#q").value = "";
+    renderChips(); renderDogam();
+    location.hash = "#dogam";
+    $(".tabs").scrollIntoView({ block: "start" });
+  }
+  document.querySelectorAll(".bottle").forEach(g => {
+    g.addEventListener("click", () => pickBottle(g));
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickBottle(g); } });
+  });
+  $("#hero-add").addEventListener("click", () => startNote());
+
+  // ── 시작 ──
+  $("#drink-list").innerHTML = D.map(d => `<option value="${esc(d.name)}">${esc(d.en)} · ${esc(d.country)}</option>`).join("");
+  renderChips();
+  resetForm();
+  refresh();
+  route();
+}

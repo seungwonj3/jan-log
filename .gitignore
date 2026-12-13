@@ -1,0 +1,10 @@
+# 개인 기록 백업 파일은 저장소에 올리지 않습니다
+janlog-backup-*.json
+
+# 컴퓨터마다 다른 설정
+.claude/settings.local.json
+
+# 운영체제가 만드는 파일
+Thumbs.db
+desktop.ini
+.DS_Store
