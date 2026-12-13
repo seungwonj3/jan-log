@@ -55,6 +55,19 @@
   const noteTags = n => (n.tags && n.tags.length ? n.tags : (noteDrink(n)?.tags || []));
   const stars = r => "★".repeat(r) + "☆".repeat(5 - r);
 
+  // ── 나라 (data/countries.js) ──
+  // 기록에는 나라 이름 대신 ISO 숫자 코드("392" 같은)를 저장합니다.
+  const COUNTRY_LIST = Array.isArray(window.COUNTRIES) ? window.COUNTRIES : [];
+  const NAME = Object.fromEntries(COUNTRY_LIST);
+  const CODE_BY_NAME = { ...Object.fromEntries(COUNTRY_LIST.map(([c, n]) => [n, c])), ...(window.COUNTRY_ALIASES || {}) };
+  const codeFromName = s => CODE_BY_NAME[String(s ?? "").trim()] || null;
+  const drankIn = n => (n.drankIn && NAME[n.drankIn] ? n.drankIn : null);
+  const placeText = n => [n.city, drankIn(n) && NAME[n.drankIn]].filter(Boolean).join(", ");
+  // 술의 나라: 도감에 있는 술은 도감에서, 없는 술은 직접 고른 나라에서 가져옵니다
+  const originText = n => noteDrink(n)?.country || (n.origin && NAME[n.origin]) || "";
+  const originKey = n => noteDrink(n)?.country.split(" ")[0] || (n.origin && NAME[n.origin]) || null;
+  const byNewest = (a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0);
+
   let notes = load();
   const view = { cat: "all", region: "all", q: "" };
   const form = { id: null, rating: 0, tags: new Set() };
@@ -72,7 +85,7 @@
 
   // ── 첫 화면 숫자 ──
   function renderFigs() {
-    const countries = new Set(notes.map(n => noteDrink(n)?.country.split(" ")[0]).filter(Boolean));
+    const countries = new Set(notes.map(drankIn).filter(Boolean));
     $("#fig-drinks").textContent = `${D.length}종`;
     $("#fig-notes").textContent = `${notes.length}잔`;
     $("#fig-countries").textContent = `${countries.size}곳`;
@@ -154,20 +167,34 @@
       `<button type="button" class="star ${i <= form.rating ? "on" : ""}" role="radio" aria-checked="${i === form.rating}" aria-label="${i}점" data-r="${i}">★</button>`).join("");
     $("#f-tags").innerHTML = TAGS.map(t =>
       `<button type="button" class="chip" data-tag="${t}" aria-pressed="${form.tags.has(t)}">${t}</button>`).join("");
-    const d = findDrink($("#f-name").value);
-    hint.textContent = d ? `도감: ${d.country} · ${d.abv} · ${d.taste}` : "";
+    renderHint();
     $("#form-title").textContent = form.id ? "기록 고치기" : "한 잔 기록하기";
     $("#f-save").textContent = form.id ? "고친 내용 저장" : "저장";
     $("#f-cancel").hidden = !form.id;
   }
-  function resetForm() {
+  // 술 이름을 쓰면 도감에서 찾아 술의 나라를 자동으로 보여줍니다.
+  // 도감에 없는 술이면 "술의 나라"를 직접 고르는 칸이 나옵니다.
+  function renderHint() {
+    const name = $("#f-name").value.trim();
+    const d = findDrink(name);
+    hint.textContent = d ? `${d.country} 술 · ${d.abv} · ${d.taste}` : "";
+    $("#origin-row").hidden = !name || !!d;
+  }
+  // 여행 중엔 같은 나라에서 여러 잔 마시니까, 바로 전에 쓴 기록의 나라로 미리 채웁니다.
+  // 처음 쓰는 기록이면 한국으로 채웁니다. 도시도 같은 나라일 때만 이어서 채웁니다.
+  const lastWritten = () => notes.filter(drankIn).sort((a, b) => (b.created || 0) - (a.created || 0))[0];
+  function resetForm(country) {
     form.id = null; form.rating = 0; form.tags = new Set();
     $("#note-form").reset();
     $("#f-date").value = today();
+    const last = lastWritten();
+    const code = country || (last ? last.drankIn : "410");
+    $("#f-country").value = NAME[code] || "";
+    $("#f-city").value = last && last.drankIn === code ? last.city || "" : "";
     renderForm();
   }
-  function startNote(name = "") {
-    resetForm();
+  function startNote(name = "", country) {
+    resetForm(country);
     $("#f-name").value = name;
     renderForm();
     location.hash = "#notes";
@@ -176,12 +203,14 @@
   function editNote(id) {
     const n = notes.find(x => x.id === id);
     if (!n) return;
+    if (location.hash !== "#notes") location.hash = "#notes";
     form.id = id; form.rating = n.rating || 0; form.tags = new Set(n.tags || []);
     $("#f-name").value = n.name; $("#f-date").value = n.date;
+    $("#f-country").value = NAME[n.drankIn] || ""; $("#f-city").value = n.city || "";
+    $("#f-origin").value = NAME[n.origin] || "";
     $("#f-place").value = n.place || ""; $("#f-memo").value = n.memo || "";
     renderForm();
-    $("#note-form").scrollIntoView({ block: "start" });
-    $("#f-name").focus();
+    setTimeout(() => { $("#note-form").scrollIntoView({ block: "start" }); $("#f-name").focus(); }, 50);
   }
 
   $("#f-stars").addEventListener("click", e => {
@@ -199,11 +228,8 @@
     form.tags.has(t) ? form.tags.delete(t) : form.tags.add(t);
     b.setAttribute("aria-pressed", form.tags.has(t));
   });
-  $("#f-name").addEventListener("input", () => {
-    const d = findDrink($("#f-name").value);
-    hint.textContent = d ? `도감: ${d.country} · ${d.abv} · ${d.taste}` : "";
-  });
-  $("#f-cancel").addEventListener("click", resetForm);
+  $("#f-name").addEventListener("input", renderHint);
+  $("#f-cancel").addEventListener("click", () => resetForm());
 
   $("#note-form").addEventListener("submit", e => {
     e.preventDefault();
@@ -211,10 +237,19 @@
     if (!name) return;
     if (!form.rating) { toast("별점을 골라 주세요."); $("#f-stars .star").focus(); return; }
     const d = findDrink(name);
+    const countryIn = $("#f-country").value.trim();
+    const drank = codeFromName(countryIn);
+    if (countryIn && !drank) { toast("마신 나라는 목록에 있는 이름으로 골라 주세요."); $("#f-country").focus(); return; }
+    const originIn = d ? "" : $("#f-origin").value.trim();
+    const origin = codeFromName(originIn);
+    if (originIn && !origin) { toast("술의 나라는 목록에 있는 이름으로 골라 주세요."); $("#f-origin").focus(); return; }
     const data = {
       name: d ? d.name : name,
       drinkId: d ? d.id : null,
       date: $("#f-date").value || today(),
+      drankIn: drank,
+      city: $("#f-city").value.trim(),
+      origin: origin,
       place: $("#f-place").value.trim(),
       rating: form.rating,
       tags: [...form.tags],
@@ -231,21 +266,27 @@
   });
 
   // ── 내 기록 목록 ──
+  // 기록 한 건. 시음 노트 목록과 지도 아래 목록에서 같이 씁니다.
+  function noteItem(n, canDelete = true) {
+    const d = noteDrink(n);
+    const where = [placeText(n), n.place].filter(Boolean).join(" · ");
+    const from = originText(n);
+    return `<li class="note">
+      <div class="note-top"><h3>${esc(n.name)}</h3><span class="rate" aria-label="${n.rating}점">${stars(n.rating || 0)}</span></div>
+      <span class="when">${esc(n.date)}${where ? " · " + esc(where) : ""}${drankIn(n) ? "" : ' · <span class="nocountry">마신 나라 미정</span>'}</span>
+      ${from || d ? `<span class="when">${from ? esc(from) + " 술" : ""}${d ? (from ? " · " : "") + esc(d.abv) : ""}</span>` : ""}
+      ${n.tags && n.tags.length ? `<div class="tags">${n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
+      ${n.memo ? `<p>${esc(n.memo)}</p>` : ""}
+      <div class="btns"><button class="btn ghost" type="button" data-edit="${esc(n.id)}">고치기</button>${canDelete ? `<button class="btn danger" type="button" data-del="${esc(n.id)}">지우기</button>` : ""}</div>
+    </li>`;
+  }
   function renderNotes() {
     const q = $("#note-q").value.trim().toLowerCase();
     const list = notes
-      .filter(n => !q || [n.name, n.place, n.memo, ...(n.tags || [])].join(" ").toLowerCase().includes(q))
-      .sort((a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0));
-    $("#note-list").innerHTML = list.length ? list.map(n => {
-      const d = noteDrink(n);
-      return `<li class="note">
-        <div class="note-top"><h3>${esc(n.name)}</h3><span class="rate" aria-label="${n.rating}점">${stars(n.rating || 0)}</span></div>
-        <span class="when">${esc(n.date)}${n.place ? " · " + esc(n.place) : ""}${d ? " · " + esc(d.country) + " " + esc(d.abv) : ""}</span>
-        ${n.tags && n.tags.length ? `<div class="tags">${n.tags.map(t => `<span class="tag">${esc(t)}</span>`).join("")}</div>` : ""}
-        ${n.memo ? `<p>${esc(n.memo)}</p>` : ""}
-        <div class="btns"><button class="btn ghost" type="button" data-edit="${esc(n.id)}">고치기</button><button class="btn danger" type="button" data-del="${esc(n.id)}">지우기</button></div>
-      </li>`;
-    }).join("") : `<li class="empty">${notes.length ? "검색에 맞는 기록이 없어요." : "아직 기록이 없어요. 왼쪽에서 첫 잔을 기록해 보세요."}</li>`;
+      .filter(n => !q || [n.name, n.place, n.city, NAME[n.drankIn], originText(n), n.memo, ...(n.tags || [])].join(" ").toLowerCase().includes(q))
+      .sort(byNewest);
+    $("#note-list").innerHTML = list.length ? list.map(n => noteItem(n)).join("")
+      : `<li class="empty">${notes.length ? "검색에 맞는 기록이 없어요." : "아직 기록이 없어요. 왼쪽에서 첫 잔을 기록해 보세요."}</li>`;
   }
   $("#note-q").addEventListener("input", renderNotes);
   $("#note-list").addEventListener("click", e => {
@@ -281,7 +322,12 @@
       if (!Array.isArray(arr)) throw 0;
       const have = new Set(notes.map(n => n.id));
       const add = arr.filter(n => n && typeof n.name === "string" && typeof n.date === "string" && !have.has(n.id))
-        .map(n => ({ ...n, id: n.id || newId(), rating: Math.min(5, Math.max(0, +n.rating || 0)), tags: Array.isArray(n.tags) ? n.tags.filter(t => typeof t === "string") : [] }));
+        .map(n => ({
+          ...n, id: n.id || newId(), rating: Math.min(5, Math.max(0, +n.rating || 0)),
+          tags: Array.isArray(n.tags) ? n.tags.filter(t => typeof t === "string") : [],
+          drankIn: NAME[n.drankIn] ? n.drankIn : null, origin: NAME[n.origin] ? n.origin : null,
+          city: typeof n.city === "string" ? n.city : ""
+        }));
       notes.push(...add); persist(); refresh();
       toast(add.length ? `기록 ${add.length}개를 불러왔어요.` : "새로 불러올 기록이 없어요.");
     } catch (err) { toast("백업 파일을 읽지 못했어요."); }
@@ -309,7 +355,8 @@
     notes.forEach(n => { const k = catOf(noteDrink(n)?.cat).n; catCount[k] = (catCount[k] || 0) + 1; });
     const catRows = Object.entries(catCount).sort((a, b) => b[1] - a[1]);
     const avg = notes.reduce((s, n) => s + (n.rating || 0), 0) / notes.length;
-    const countries = new Set(notes.map(n => noteDrink(n)?.country.split(" ")[0]).filter(Boolean));
+    const countries = new Set(notes.map(drankIn).filter(Boolean));
+    const origins = new Set(notes.map(originKey).filter(Boolean));
     const tried = new Set(notes.map(n => n.drinkId).filter(Boolean));
     const top = tagRows.slice(0, 2).map(r => r[0]);
 
@@ -323,6 +370,7 @@
         <div class="big"><b>${notes.length}잔</b>기록</div>
         <div class="big"><b>★${avg.toFixed(1)}</b>평균 별점</div>
         <div class="big"><b>${countries.size}곳</b>마셔본 나라</div>
+        <div class="big"><b>${origins.size}곳</b>술의 고향</div>
         <div class="big"><b>${Math.round((tried.size / Math.max(1, D.length)) * 100)}%</b>도감 달성 (${tried.size}/${D.length})</div>
       </div>
       <div class="taste-cols">
@@ -334,21 +382,25 @@
       </div>`;
   }
 
-  // ── 세계 지도 ──
+  // ── 나의 잔로그 지도 ──
+  // 내가 술을 마신 나라(기록의 drankIn)만 칠합니다. 많이 마신 나라일수록 진합니다.
   // 지도 모양과 그리는 도구는 처음 지도 탭을 열 때 인터넷(jsdelivr)에서 받아옵니다.
-  const CODES = window.COUNTRY_CODES || {};
-  const keyOf = d => d.country.split(" ")[0];
-  const COUNTRY_KEYS = [...new Set(D.map(keyOf))];
-  const keysForIso = iso => COUNTRY_KEYS.filter(k => (CODES[k] || []).includes(iso));
   const LIBS = [
     "https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js",
     "https://cdn.jsdelivr.net/npm/d3-geo@3.1.1/dist/d3-geo.min.js",
     "https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"
   ];
   const WORLD = "https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json";
-  const mapState = { sel: ["한국"], world: null, loading: null };
+  const NONE = "none"; // 마신 나라를 정하지 않은 기록 모음
+  const mapState = { sel: null, world: null, loading: null };
 
-  const triedKeys = () => new Set(notes.map(n => noteDrink(n)).filter(Boolean).map(keyOf));
+  // 나라 코드 → 그 나라에서 마신 기록들
+  function notesByCountry() {
+    const g = {};
+    notes.forEach(n => { const k = drankIn(n) || NONE; (g[k] ||= []).push(n); });
+    return g;
+  }
+  const level = c => (c >= 5 ? 3 : c >= 2 ? 2 : 1);
   function loadScript(src) {
     return new Promise((ok, fail) => {
       const s = document.createElement("script");
@@ -375,47 +427,67 @@
     svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
     const proj = window.d3.geoNaturalEarth1().fitExtent([[4, 4], [w - 4, h - 4]], { type: "FeatureCollection", features: mapState.world });
     const path = window.d3.geoPath(proj);
-    const tried = triedKeys();
-    const selIso = new Set(mapState.sel.flatMap(k => CODES[k] || []));
-    const cls = f => {
-      const ks = keysForIso(f.id);
-      return "land" + (ks.some(k => tried.has(k)) ? " got" : ks.length ? " has" : "") + (selIso.has(f.id) ? " sel" : "");
-    };
-    const shapes = mapState.world.map(f => `<path class="${cls(f)}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"></path>`);
-    // 선택한 나라 이름은 지도 위에 직접 표시합니다
-    // 같은 나라 모양에 이름이 여러 개면 (예: 스코틀랜드, 영국) 한 줄로 합칩니다
-    const pinNames = {};
-    mapState.sel.forEach(k => { const iso = (CODES[k] || [])[0]; if (iso) (pinNames[iso] ||= []).push(k); });
-    const pins = Object.entries(pinNames).map(([iso, names]) => {
-      const f = mapState.world.find(x => x.id === iso);
-      if (!f) return "";
-      const [x, y] = path.centroid(f);
-      return `<text class="pin" x="${x}" y="${y - 10}">${esc(names.join("·"))}</text>`;
+    const g = notesByCountry();
+    const shapes = mapState.world.map(f => {
+      const c = (g[f.id] || []).length;
+      const cls = "land" + (c ? ` got l${level(c)}` : "") + (f.id === mapState.sel ? " sel" : "");
+      const label = (NAME[f.id] || f.properties?.name || "") + (c ? ` ${c}잔` : "");
+      return { sel: f.id === mapState.sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" d="${path(f)}"><title>${esc(label)}</title></path>` };
     });
-    // 선택한 나라가 맨 위에 그려지도록 순서를 맞춥니다
-    const order = mapState.world.map((f, i) => [selIso.has(f.id), i]).sort((a, b) => a[0] - b[0]).map(x => shapes[x[1]]);
-    svg.innerHTML = `<rect class="sea" width="${w}" height="${h}" rx="12"></rect>${order.join("")}${pins.join("")}`;
+    // 선택한 나라는 맨 위에 그리고, 이름을 지도 위에 직접 씁니다
+    const f = mapState.world.find(x => x.id === mapState.sel);
+    let pin = "";
+    if (f) { const [x, y] = path.centroid(f); pin = `<text class="pin" x="${x}" y="${y - 10}">${esc(NAME[f.id] || "")}</text>`; }
+    const order = [...shapes.filter(s => !s.sel), ...shapes.filter(s => s.sel)].map(s => s.html);
+    svg.innerHTML = `<rect class="sea" width="${w}" height="${h}" rx="12"></rect>${order.join("")}${pin}`;
   }
   const mapObserver = new ResizeObserver(() => { if (!$("#view-map").hidden) drawMap(); });
   mapObserver.observe($("#map-svg"));
 
   function renderMapSide() {
-    const tried = triedKeys();
-    $("#map-sum").innerHTML = `도감에 담긴 <b>${COUNTRY_KEYS.length}곳</b> 중 <b>${[...tried].filter(k => COUNTRY_KEYS.includes(k)).length}곳</b>의 술을 마셔봤어요. 나라를 눌러 그 나라 술을 보세요.`;
-    const counts = Object.fromEntries(COUNTRY_KEYS.map(k => [k, D.filter(d => keyOf(d) === k).length]));
-    $("#country-chips").innerHTML = COUNTRY_KEYS.map(k =>
-      `<button type="button" class="chip" data-key="${esc(k)}" aria-pressed="${mapState.sel.includes(k)}">${tried.has(k) ? '<i class="dot" aria-label="마셔봄"></i>' : ""}${esc(k)}<span class="num">${counts[k]}</span></button>`).join("");
-    const list = D.filter(d => mapState.sel.includes(keyOf(d)));
-    $("#country-panel").innerHTML = `<div class="cp-head"><h2>${esc(mapState.sel.join(", "))}</h2><span>${list.length}종</span></div>
-      <div class="grid">${list.map(d => card(d)).join("")}</div>`;
+    const g = notesByCountry();
+    const visited = Object.keys(g).filter(k => k !== NONE).sort((a, b) => g[b].length - g[a].length || NAME[a].localeCompare(NAME[b], "ko"));
+    const cities = new Set(notes.filter(n => drankIn(n) && n.city).map(n => n.drankIn + "|" + n.city.trim().toLowerCase()));
+    const placed = notes.length - (g[NONE] || []).length;
+    $("#map-figs").innerHTML = `
+      <div><dt>나라</dt><dd>${visited.length}곳</dd></div>
+      <div><dt>도시</dt><dd>${cities.size}곳</dd></div>
+      <div><dt>지도에 남긴 잔</dt><dd>${placed}잔</dd></div>`;
+    $("#country-chips").innerHTML = visited.map(k =>
+      `<button type="button" class="chip" data-key="${esc(k)}" aria-pressed="${mapState.sel === k}">${esc(NAME[k])}<span class="num">${g[k].length}</span></button>`).join("")
+      + (g[NONE] ? `<button type="button" class="chip warn" data-key="${NONE}" aria-pressed="${mapState.sel === NONE}">나라 미정<span class="num">${g[NONE].length}</span></button>` : "");
+
+    const panel = $("#country-panel");
+    if (!notes.length) {
+      panel.innerHTML = `<p class="empty">첫 잔을 기록하면 마신 나라가 지도에 금색으로 칠해져요.</p>
+        <div class="actions"><button class="btn green" type="button" data-start="">첫 잔 기록하기</button></div>`;
+      return;
+    }
+    if (!mapState.sel) { panel.innerHTML = `<p class="empty">지도나 위의 나라를 눌러 그곳에서 마신 기록을 보세요.</p>`; return; }
+    const list = (g[mapState.sel] || []).slice().sort(byNewest);
+    if (mapState.sel === NONE) {
+      panel.innerHTML = `<div class="cp-head"><h2>나라를 정하지 않은 기록</h2><span>${list.length}잔</span></div>
+        <p class="sub">마신 나라를 넣기 전에 쓴 기록이에요. 고치기를 눌러 마신 나라를 채우면 지도에 표시돼요.</p>
+        <ol class="note-list">${list.map(n => noteItem(n, false)).join("")}</ol>`;
+      return;
+    }
+    const cityList = [...new Set(list.map(n => n.city).filter(Boolean))];
+    panel.innerHTML = `<div class="cp-head"><h2>${esc(NAME[mapState.sel] || "")}</h2>
+        <span>${list.length}잔${cityList.length ? " · " + esc(cityList.join(", ")) : ""}</span>
+        <button class="btn ghost" type="button" data-start="${esc(mapState.sel)}">여기서 한 잔 기록하기</button></div>
+      ${list.length ? `<ol class="note-list">${list.map(n => noteItem(n, false)).join("")}</ol>` : `<p class="empty">아직 이 나라에서 마신 기록이 없어요.</p>`}`;
   }
-  function selectCountry(keys) {
-    if (!keys.length) return;
-    mapState.sel = keys;
+  function selectCountry(key) {
+    if (!key) return;
+    mapState.sel = key;
     renderMapSide();
     drawMap();
   }
   async function renderMap() {
+    if (mapState.sel === null) {
+      const last = notes.filter(drankIn).sort(byNewest)[0];
+      mapState.sel = last ? last.drankIn : null;
+    }
     renderMapSide();
     const msg = $("#map-msg");
     if (mapState.world) { msg.hidden = true; drawMap(); return; }
@@ -431,11 +503,17 @@
   }
   $("#map-svg").addEventListener("click", e => {
     const p = e.target.closest("path[data-iso]");
-    if (p) selectCountry(keysForIso(p.dataset.iso));
+    if (p && NAME[p.dataset.iso]) selectCountry(p.dataset.iso);
   });
   $("#country-chips").addEventListener("click", e => {
     const b = e.target.closest("[data-key]");
-    if (b) selectCountry([b.dataset.key]);
+    if (b) selectCountry(b.dataset.key);
+  });
+  $("#country-panel").addEventListener("click", e => {
+    const ed = e.target.closest("[data-edit]");
+    const st = e.target.closest("[data-start]");
+    if (ed) editNote(ed.dataset.edit);
+    if (st) startNote("", st.dataset.start || undefined);
   });
 
   // ── 화면 전환 ──
@@ -475,6 +553,7 @@
   $("#hero-add").addEventListener("click", () => startNote());
 
   // ── 시작 ──
+  $("#country-list").innerHTML = COUNTRY_LIST.map(([, n]) => n).sort((a, b) => a.localeCompare(b, "ko")).map(n => `<option value="${esc(n)}"></option>`).join("");
   $("#drink-list").innerHTML = D.map(d => `<option value="${esc(d.name)}">${esc(d.en)} · ${esc(d.country)}</option>`).join("");
   renderChips();
   resetForm();

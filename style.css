@@ -11,6 +11,7 @@
 :root[data-theme=light]{color-scheme:light}
 :root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none !important}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Do Hyeon","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0}
@@ -132,29 +133,36 @@ legend{font-weight:500;margin-bottom:6px;padding:0}
 /* 세계 지도 */
 .mapband{background:var(--green);color:#f4f1e6}
 .mapband h2{font-size:clamp(32px,4vw,44px);color:#fff}
-.map-sum{color:#d7e4dc;margin:6px 0 16px}
-.map-sum b{color:var(--gold);font-weight:700}
+.map-figs{display:flex;flex-wrap:wrap;gap:12px 32px;margin:10px 0 18px}
+.map-figs div{display:flex;flex-direction:column}
+.map-figs dt{font-size:14px;color:#a9c4b6}
+.map-figs dd{margin:0;font:400 clamp(28px,3.4vw,38px)/1.1 "Do Hyeon",sans-serif;color:var(--gold)}
 .map-box{position:relative}
 .map-svg{width:100%;height:auto;display:block}
 .map-svg .sea{fill:#0e3125}
-.map-svg .land{fill:#2a5a47;stroke:#123b2c;stroke-width:.6}
-.map-svg .has{fill:#7fbf9c;cursor:pointer}
-.map-svg .got{fill:var(--gold);cursor:pointer}
-.map-svg .has:hover,.map-svg .got:hover{filter:brightness(1.12)}
+.map-svg .land{fill:#2a5a47;stroke:#123b2c;stroke-width:.6;cursor:pointer}
+.map-svg .land:hover{filter:brightness(1.15)}
+.map-svg .l1{fill:#f2d77e}
+.map-svg .l2{fill:var(--gold)}
+.map-svg .l3{fill:#d0901a}
 .map-svg .sel{stroke:#fff;stroke-width:1.8}
 .map-svg .pin{fill:#fff;font:15px "Do Hyeon",sans-serif;text-anchor:middle;paint-order:stroke;stroke:#123b2c;stroke-width:4px;pointer-events:none}
 .map-msg{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#d7e4dc;text-align:center;padding:16px}
 .map-msg[hidden]{display:none}
-.map-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:14px;color:#d7e4dc;margin:12px 0 0}
-.map-key .k{width:14px;height:14px;border-radius:4px;display:inline-block}
-.map-key .k.got{background:var(--gold)}.map-key .k.has{background:#7fbf9c;margin-left:8px}
+.map-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:14px;color:#d7e4dc;margin:12px 0 0}
+.map-key .k{width:14px;height:14px;border-radius:4px;display:inline-block;margin-left:6px}
+.map-key .k.l1{background:#f2d77e}.map-key .k.l2{background:var(--gold)}.map-key .k.l3{background:#d0901a}
 #country-chips{margin-bottom:24px}
 .chip .num{color:var(--soft);margin-left:4px}
 .chip[aria-pressed=true] .num{color:#d7e4dc}
-.chip .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-right:6px;vertical-align:2px}
-.cp-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin-bottom:14px}
+.chip.warn{border-style:dashed}
+.cp-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin-bottom:14px}
 .cp-head h2{font-size:30px}
 .cp-head span{color:var(--soft)}
+.cp-head .btn{margin-left:auto}
+#country-panel .sub{color:var(--soft);margin:0 0 14px}
+#country-panel .note-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.nocountry{color:var(--wine)}
 
 /* 상세 창 */
 dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100% - 32px));background:var(--bg);color:var(--ink)}

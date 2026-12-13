@@ -146,13 +146,13 @@
   <section id="view-map" class="view" hidden>
     <div class="band mapband">
       <div class="wrap">
-        <h2>세계 술 지도</h2>
-        <p class="map-sum" id="map-sum"></p>
+        <h2>나의 잔로그 지도</h2>
+        <dl class="map-figs" id="map-figs"></dl>
         <div class="map-box">
-          <svg class="map-svg" id="map-svg" role="img" aria-label="세계 지도. 금색은 마셔본 나라, 연두색은 도감에 술이 있는 나라"></svg>
+          <svg class="map-svg" id="map-svg" role="img" aria-label="세계 지도. 금색은 내가 술을 마신 나라이고, 많이 마신 나라일수록 진합니다"></svg>
           <p class="map-msg" id="map-msg">지도를 불러오는 중…</p>
         </div>
-        <p class="map-key"><span class="k got"></span>마셔본 나라 <span class="k has"></span>도감에 술이 있는 나라</p>
+        <p class="map-key">내가 마신 곳 <span class="k l1"></span>1잔 <span class="k l2"></span>2~4잔 <span class="k l3"></span>5잔 이상 · 나라를 누르면 그곳에서 마신 기록이 나와요</p>
       </div>
     </div>
     <div class="band">
@@ -172,10 +172,18 @@
           <input id="f-name" list="drink-list" required placeholder="도감에서 고르거나 직접 입력">
           <datalist id="drink-list"></datalist>
         </label>
+        <label id="origin-row" hidden>술의 나라 <small>(도감에 없는 술이라 직접, 선택)</small>
+          <input id="f-origin" list="country-list" placeholder="예: 스코틀랜드">
+        </label>
         <div class="row2">
           <label>날짜<input id="f-date" type="date" required></label>
-          <label>장소 <small>(선택)</small><input id="f-place" placeholder="예: 동네 포차"></label>
+          <label>마신 나라<input id="f-country" list="country-list" placeholder="예: 일본"></label>
         </div>
+        <div class="row2">
+          <label>도시 <small>(선택)</small><input id="f-city" placeholder="예: 오사카"></label>
+          <label>가게·장소 <small>(선택)</small><input id="f-place" placeholder="예: 동네 포차"></label>
+        </div>
+        <datalist id="country-list"></datalist>
         <fieldset>
           <legend>별점</legend>
           <div class="stars" id="f-stars" role="radiogroup" aria-label="별점"></div>
@@ -231,6 +239,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script src="data/drinks.js"></script>
+<script src="data/countries.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
