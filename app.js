@@ -53,7 +53,10 @@
   };
   const noteDrink = n => (n.drinkId && byId[n.drinkId]) || null;
   const noteTags = n => (n.tags && n.tags.length ? n.tags : (noteDrink(n)?.tags || []));
-  const stars = r => "★".repeat(r) + "☆".repeat(5 - r);
+  // 별점은 0.5 단위(예: 3.5). 반 별은 CSS(.half)로 왼쪽 절반만 금색으로 칠합니다.
+  const starCls = (i, r) => (r >= i ? "on" : r >= i - 0.5 ? "half" : "");
+  const stars = r => `<span class="sv" role="img" aria-label="${r || 0}점">${[1, 2, 3, 4, 5].map(i =>
+    `<span class="s ${starCls(i, r || 0)}">★</span>`).join("")}</span>`;
 
   // ── 나라 (data/countries.js) ──
   // 기록에는 나라 이름 대신 ISO 숫자 코드("392" 같은)를 저장합니다.
@@ -174,8 +177,7 @@
   $("#f-name").closest("label").append(hint);
 
   function renderForm() {
-    $("#f-stars").innerHTML = [1, 2, 3, 4, 5].map(i =>
-      `<button type="button" class="star ${i <= form.rating ? "on" : ""}" role="radio" aria-checked="${i === form.rating}" aria-label="${i}점" data-r="${i}">★</button>`).join("");
+    renderStars();
     $("#f-tags").innerHTML = TAGS.map(t =>
       `<button type="button" class="chip" data-tag="${t}" aria-pressed="${form.tags.has(t)}">${t}</button>`).join("");
     renderHint();
@@ -270,7 +272,7 @@
     $("#f-name").value = name;
     renderForm();
     location.hash = "#notes";
-    setTimeout(() => (name ? $("#f-stars .star") : $("#f-name")).focus(), 50);
+    setTimeout(() => (name ? $("#f-stars") : $("#f-name")).focus(), 50);
   }
   function editNote(id) {
     const n = notes.find(x => x.id === id);
@@ -285,13 +287,35 @@
     setTimeout(() => { $("#note-form").scrollIntoView({ block: "start" }); $("#f-name").focus(); }, 50);
   }
 
+  // 별점 입력: 별의 왼쪽 절반을 누르면 반 개(예: 3.5), 오른쪽 절반은 한 개(4).
+  // 같은 점수를 한 번 더 누르면 지워집니다. 키보드는 ←→로 0.5씩.
+  function renderStars() {
+    const box = $("#f-stars"), r = form.rating;
+    box.innerHTML = [1, 2, 3, 4, 5].map(i =>
+      `<span class="star ${starCls(i, r)}" data-r="${i}" aria-hidden="true">★</span>`).join("") +
+      `<span class="star-val" aria-hidden="true">${r ? `<b>${r.toFixed(1)}</b>점` : "왼쪽 절반을 누르면 반 개"}</span>`;
+    box.setAttribute("aria-valuenow", r);
+    box.setAttribute("aria-valuetext", r ? `${r}점` : "선택 안 함");
+  }
+  function setRating(r) {
+    form.rating = Math.min(5, Math.max(0, r));
+    renderStars();
+  }
   $("#f-stars").addEventListener("click", e => {
     const b = e.target.closest(".star");
     if (!b) return;
-    const r = +b.dataset.r;
-    form.rating = form.rating === r ? 0 : r;
-    renderForm();
-    $(`#f-stars [data-r="${r}"]`).focus();
+    const box = b.getBoundingClientRect();
+    const r = +b.dataset.r - (e.clientX - box.left < box.width / 2 ? 0.5 : 0);
+    setRating(form.rating === r ? 0 : r);
+  });
+  $("#f-stars").addEventListener("keydown", e => {
+    const step = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5 }[e.key];
+    if (step) setRating(form.rating + step);
+    else if (e.key === "Home") setRating(0);
+    else if (e.key === "End") setRating(5);
+    else if (/^[0-5]$/.test(e.key)) setRating(+e.key);
+    else return;
+    e.preventDefault();
   });
   $("#f-tags").addEventListener("click", e => {
     const b = e.target.closest(".chip");
@@ -307,7 +331,7 @@
     e.preventDefault();
     const name = $("#f-name").value.trim();
     if (!name) return;
-    if (!form.rating) { toast("별점을 골라 주세요."); $("#f-stars .star").focus(); return; }
+    if (!form.rating) { toast("별점을 골라 주세요."); $("#f-stars").focus(); return; }
     const d = findDrink(name);
     const countryIn = $("#f-country").value.trim();
     const drank = codeFromName(countryIn);
@@ -452,7 +476,7 @@
       id: str(n.id, 40) || newId(), name, drinkId: byId[n.drinkId] ? n.drinkId : null, date,
       drankIn: NAME[n.drankIn] ? n.drankIn : null, city: str(n.city, 100),
       origin: NAME[n.origin] ? n.origin : null, place: str(n.place, 200),
-      rating: Math.round(Math.min(5, Math.max(0, +n.rating || 0))),
+      rating: Math.round(Math.min(5, Math.max(0, +n.rating || 0)) * 2) / 2,
       tags: Array.isArray(n.tags) ? [...new Set(n.tags.filter(t => typeof t === "string" && t.trim()).map(t => t.trim().slice(0, 20)))].slice(0, 20) : [],
       memo: str(n.memo), created: num(n.created) || Date.now(), updated: num(n.updated) || num(n.created) || Date.now()
     };
