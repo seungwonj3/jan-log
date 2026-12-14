@@ -40,6 +40,7 @@
 4. 무료 호스팅, 로그인, 지도 공유: 계획은 `plans/pending/login-share-map.md`. 사이트를 먼저 다듬고 조금씩 추가하기로 함(2026-12-14). 로그인·호스팅 서비스 선택은 아직 정하지 않음.
 
 ## 참고
+- 공개 사이트: https://seungwonj3.github.io/jan-log/ (GitHub Pages, 저장소 github.com/seungwonj3/jan-log, 공개). `main`에 push하면 1~2분 뒤 사이트에 반영됩니다(2026-12-14). 커밋 메일은 깃허브 가림용 주소(`368470184+seungwonj3@users.noreply.github.com`)를 씁니다.
 - Git으로 버전을 관리합니다 (기본 브랜치 `main`). 2026-12-14에 설치해서 새로 연 터미널이 아니면 `git` 명령을 못 찾을 수 있습니다. 그럴 때는 `C:\Program Files\Git\cmd\git.exe`를 쓰세요.
 - 미리보기: `.claude/launch.json`의 `jan-log` 설정이 `.claude/serve.ps1`로 http://localhost:5173 서버를 띄웁니다 (이 컴퓨터에는 Python과 Node가 없습니다).
 - 개인 기록 백업 파일(`janlog-backup-*.json`)은 저장소에 넣지 않습니다.
