@@ -287,27 +287,58 @@
     setTimeout(() => { $("#note-form").scrollIntoView({ block: "start" }); $("#f-name").focus(); }, 50);
   }
 
-  // 별점 입력: 별의 왼쪽 절반을 누르면 반 개(예: 3.5), 오른쪽 절반은 한 개(4).
-  // 같은 점수를 한 번 더 누르면 지워집니다. 키보드는 ←→로 0.5씩.
+  // 별점 입력 (0.5 단위). 반 개를 고르는 방법이 세 가지입니다.
+  //  1) 별을 한 번 더 누르기: 4점인 상태에서 넷째 별을 또 누르면 3.5 ↔ 4로 바뀜 (가장 쉬움)
+  //  2) 별의 왼쪽 절반 누르기: 처음부터 3.5
+  //  3) 별 위를 손가락/마우스로 밀기: 지나가는 대로 0.5씩
+  // 키보드는 ←→로 0.5씩, 0~5 숫자키로 바로.
   function renderStars() {
     const box = $("#f-stars"), r = form.rating;
     box.innerHTML = [1, 2, 3, 4, 5].map(i =>
       `<span class="star ${starCls(i, r)}" data-r="${i}" aria-hidden="true">★</span>`).join("") +
-      `<span class="star-val" aria-hidden="true">${r ? `<b>${r.toFixed(1)}</b>점` : "왼쪽 절반을 누르면 반 개"}</span>`;
+      `<span class="star-val" aria-hidden="true">${r ? `<b>${r.toFixed(1)}</b>점` : ""}</span>`;
     box.setAttribute("aria-valuenow", r);
     box.setAttribute("aria-valuetext", r ? `${r}점` : "선택 안 함");
   }
   function setRating(r) {
-    form.rating = Math.min(5, Math.max(0, r));
+    r = Math.min(5, Math.max(0, r));
+    if (r === form.rating) return;
+    form.rating = r;
     renderStars();
   }
-  $("#f-stars").addEventListener("click", e => {
-    const b = e.target.closest(".star");
-    if (!b) return;
-    const box = b.getBoundingClientRect();
-    const r = +b.dataset.r - (e.clientX - box.left < box.width / 2 ? 0.5 : 0);
-    setRating(form.rating === r ? 0 : r);
+  // 손가락/마우스 위치 → 몇 점인지 (별 사이 틈도 가까운 쪽으로)
+  function starAt(x) {
+    const list = [...$("#f-stars").querySelectorAll(".star")];
+    for (const s of list) {
+      const b = s.getBoundingClientRect();
+      if (x <= b.right + 2) return +s.dataset.r - (x < b.left + b.width / 2 ? 0.5 : 0);
+    }
+    return 5;
+  }
+  let drag = null;
+  $("#f-stars").addEventListener("pointerdown", e => {
+    if (!e.target.closest(".star") || e.button > 0) return;
+    drag = { x: e.clientX, moved: false, star: +e.target.closest(".star").dataset.r, before: form.rating };
+    $("#f-stars").setPointerCapture(e.pointerId);
   });
+  $("#f-stars").addEventListener("pointermove", e => {
+    if (!drag) return;
+    if (!drag.moved && Math.abs(e.clientX - drag.x) < 8) return;
+    drag.moved = true;
+    setRating(Math.max(0.5, starAt(e.clientX)));
+  });
+  const endDrag = e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.moved || e.type === "pointercancel") return;
+    const i = d.star;
+    // 이미 이 별까지 채워져 있으면(4 또는 3.5) 한 번 더 누를 때 반 개 ↔ 한 개
+    if (d.before === i) setRating(i - 0.5);
+    else if (d.before === i - 0.5) setRating(i);
+    else setRating(starAt(e.clientX));
+  };
+  $("#f-stars").addEventListener("pointerup", endDrag);
+  $("#f-stars").addEventListener("pointercancel", endDrag);
   $("#f-stars").addEventListener("keydown", e => {
     const step = { ArrowRight: 0.5, ArrowUp: 0.5, ArrowLeft: -0.5, ArrowDown: -0.5 }[e.key];
     if (step) setRating(form.rating + step);

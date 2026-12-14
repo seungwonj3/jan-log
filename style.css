@@ -98,12 +98,13 @@ input:focus,textarea:focus,button:focus-visible,.chip:focus-visible{outline:3px 
 .row2{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 fieldset{border:0;padding:0;margin:0}
 legend{font-weight:500;margin-bottom:6px;padding:0}
-.stars{display:flex;align-items:center;gap:4px;border-radius:12px;width:max-content;max-width:100%;flex-wrap:wrap;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.stars{display:flex;align-items:center;gap:4px;border-radius:12px;width:max-content;max-width:100%;flex-wrap:wrap;touch-action:pan-y;user-select:none;-webkit-user-select:none}
 .stars:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
 .star{font-size:34px;line-height:1;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--line);-webkit-tap-highlight-color:transparent}
 .star.on,.sv .s.on{color:var(--gold)}
 .star.half,.sv .s.half{background:linear-gradient(90deg,var(--gold) 50%,var(--line) 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sv .s{color:var(--line)}
+.star-help{display:block;margin-top:4px;color:var(--soft);font-size:13px}
 .star-val{margin-left:10px;font-size:15px;color:var(--soft);font-variant-numeric:tabular-nums}
 .star-val b{color:var(--ink);font-size:20px;font-weight:600;margin-right:2px}
 .actions{display:flex;flex-wrap:wrap;gap:10px}
