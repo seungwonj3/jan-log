@@ -895,6 +895,8 @@
     const kinds = new Set(notes.map(groupKey));
     const avg = avgOf(notes);
     const last = lastPlaced();
+    // 술 목록 전체 수와 모두의 기록에 실제로 올라온 술 수 (둘 다 자동으로 셈)
+    const catalog = `<p class="spot-cat">등록된 술 <b>${BR.length.toLocaleString("ko")}</b>종 · ${new Set(BR.map(b => b.c)).size}개국${net.state === "ok" ? ` · 기록된 술 <b>${kinds.size}</b>종` : ""}</p>`;
     const share = net.state === "ok" ? `<button class="btn glass" type="button" data-share>친구에게 링크 보내기</button>` : "";
     $("#spot-info").innerHTML = notes.length ? `
       <p class="kicker">함께 채우는 세계 술 지도</p>
@@ -906,11 +908,13 @@
         <div><dt>기록</dt><dd>${notes.length}</dd></div>
         <div><dt>평균 별점</dt><dd>★${avg.toFixed(1)}</dd></div>
       </dl>
+      ${catalog}
       <div class="spot-btns"><button class="btn gold" type="button" data-start="">＋ 기록 올리기</button>${share}<a class="btn glass" href="#map">지도 자세히</a></div>`
       : `
       <p class="kicker">함께 채우는 세계 술 지도</p>
       <h1>${net.state === "nokey" ? "공유 링크로<br>들어와 주세요" : "마셔 본 술로<br>모두의 지도를 채워 보세요"}</h1>
       <p class="spot-last">${esc(stateMsg("기록을 올리면 그 술을 만든 나라가 금색으로 칠해져요. 이름은 남지 않아요."))}</p>
+      ${catalog}
       <div class="spot-btns">${net.state === "nokey" ? "" : `<button class="btn gold" type="button" data-start="">＋ 첫 기록 올리기</button>`}${share}<a class="btn glass" href="#dogam">도감 둘러보기</a></div>`;
   }
   async function copyShare() {
