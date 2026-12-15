@@ -575,6 +575,27 @@
     const polys = g.coordinates.map(c => ({ type: "Polygon", coordinates: c }));
     return polys.reduce((a, b) => (window.d3.geoArea(b) > window.d3.geoArea(a) ? b : a));
   }
+  // 나라를 띄울 때 같이 움직일 조각들을 고릅니다 (본토 + 가까운 섬).
+  // 키우지 않고 띄우기만 할 때(s = 1)는 나라 전체가, 키울 때는 본토에서 가까운 섬을 차례로 이어 붙인 만큼만 움직입니다.
+  // 프랑스령 기아나나 날짜변경선 너머의 피지 섬처럼 먼 땅까지 키우면 엉뚱한 곳으로 날아가기 때문입니다.
+  function liftShape(f, path, s, mapWidth) {
+    const g = f.geometry;
+    if (!g || g.type !== "MultiPolygon" || s === 1) return f;
+    const near = mapWidth * 0.04; // 이만큼 안에 있으면 가까운 섬
+    const main = mainland(f).coordinates;
+    const proj = path.projection();
+    const pts = new Map(g.coordinates.map(c => [c, c[0].map(proj)]));
+    const isNear = (a, b) => pts.get(a).some(([x, y]) => pts.get(b).some(([u, v]) => Math.hypot(x - u, y - v) <= near));
+    const picked = [main];
+    const crossesEdge = c => { const xs = pts.get(c).map(p => p[0]); return Math.max(...xs) - Math.min(...xs) > mapWidth / 2; }; // 지도 양 끝에 걸친 조각
+    let rest = g.coordinates.filter(c => c !== main && !crossesEdge(c));
+    for (let i = 0; i < picked.length; i++) {
+      const found = rest.filter(c => isNear(c, picked[i]));
+      picked.push(...found);
+      rest = rest.filter(c => !found.includes(c));
+    }
+    return { type: "MultiPolygon", coordinates: picked };
+  }
   // 지도 하나를 그립니다. 홈의 큰 지도와 "지도" 탭이 같이 씁니다.
   function drawWorld(svg, sel) {
     if (!mapState.world || !window.d3) return;
@@ -591,7 +612,7 @@
       const main = mainland(f);
       const [[x0, y0], [x1, y1]] = path.bounds(main);
       const [mx, my] = path.centroid(main).map(v => (isFinite(v) ? v : 0).toFixed(1));
-      const core = `data-cx="${mx}" data-cy="${my}" data-top="${y0.toFixed(1)}" data-size="${Math.max(x1 - x0, y1 - y0).toFixed(0)}"`;
+      const core = `data-cx="${mx}" data-cy="${my}" data-size="${Math.max(x1 - x0, y1 - y0).toFixed(0)}"`;
       return { sel: f.id === sel, html: `<path class="${cls}" data-iso="${esc(f.id ?? "")}" ${core} style="transform-origin:${mx}px ${my}px" d="${path(f)}"><title>${esc(label)}</title></path>` };
     });
     // 선택한 나라는 맨 위에 그리고, 이름을 지도 위에 직접 씁니다
@@ -623,11 +644,11 @@
     const path = mapState.paths?.[svg.id];
     if (!f || !path) return;
     const s = growScale(+p.dataset.size || 50);
-    // 원래 나라는 그대로 두고, 가장 큰 땅덩어리만 복사해서 위에 띄워 키웁니다
-    // (프랑스령 기아나처럼 멀리 떨어진 땅이 같이 움직이지 않게)
+    const shape = liftShape(f, path, s, svg.viewBox.baseVal.width);
+    // 원래 나라는 그대로 두고, 본토와 가까운 섬을 복사해서 위에 띄워 키웁니다
     const lift = document.createElementNS("http://www.w3.org/2000/svg", "path");
     lift.setAttribute("class", p.getAttribute("class").replace(/\b(sel|hover)\b/g, "") + " lift");
-    lift.setAttribute("d", path(mainland(f)));
+    lift.setAttribute("d", path(shape));
     lift.dataset.iso = iso;
     lift.style.transformOrigin = p.style.transformOrigin;
     lift.style.setProperty("--s", s);
@@ -640,7 +661,8 @@
     const c = (notesByCountry()[iso] || []).length;
     const name = NAME[iso] || f.properties?.name || "";
     if (!name) return;
-    const cx = +p.dataset.cx, cy = +p.dataset.cy, top = +p.dataset.top;
+    const cx = +p.dataset.cx, cy = +p.dataset.cy;
+    const [[, top], [, bottom]] = path.bounds(shape);
     const lifted = cy - (cy - top) * s - 3; // 커진 뒤의 위쪽 끝
     const NS = "http://www.w3.org/2000/svg";
     const tip = document.createElementNS(NS, "g");
@@ -655,7 +677,7 @@
     const vb = svg.viewBox.baseVal;
     const x = Math.min(Math.max(cx - w / 2, 4), vb.width - w - 4);
     let y = lifted - h - 8;
-    if (y < 4) y = cy + (cy - top) * s + 8; // 위에 자리가 없으면 아래로
+    if (y < 4) y = cy + (bottom - cy) * s + 8; // 위에 자리가 없으면 아래로
     rect.setAttribute("x", x); rect.setAttribute("y", y);
     rect.setAttribute("width", w); rect.setAttribute("height", h); rect.setAttribute("rx", 13);
     t.setAttribute("x", x + w / 2); t.setAttribute("y", y + h / 2);
