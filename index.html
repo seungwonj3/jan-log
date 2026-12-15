@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>잔로그</title>
-<meta name="description" content="세계의 술과 우리 술을 둘러보고, 마셔본 한 잔을 기록하는 개인 술 도감입니다.">
+<meta name="description" content="링크를 가진 사람들이 함께 채우는 세계 술 도감과 지도입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;500;700&display=swap">
@@ -15,16 +16,15 @@
 
 <header class="top">
   <div class="top-in">
-    <a class="brand" href="#home"><span class="logo">잔로그</span><span class="tagline">한 잔씩 채워가는 나만의 세계 지도</span></a>
+    <a class="brand" href="#home"><span class="logo">잔로그</span><span class="tagline">한 잔씩 함께 채우는 세계 술 지도</span></a>
     <nav class="tabs scroll" aria-label="메뉴">
       <a href="#home" data-view="home">홈</a>
-      <a href="#map" data-view="map">내 지도</a>
-      <a href="#notes" data-view="notes">시음 노트</a>
+      <a href="#map" data-view="map">지도</a>
+      <a href="#notes" data-view="notes">모두의 기록</a>
       <a href="#dogam" data-view="dogam">도감</a>
-      <a href="#taste" data-view="taste">내 취향</a>
     </nav>
     <button class="theme-btn" id="theme" type="button"></button>
-    <button class="btn gold add" id="hero-add" type="button" aria-label="한 잔 기록하기">＋<span class="add-txt">한 잔 기록</span></button>
+    <button class="btn gold add" id="hero-add" type="button" aria-label="기록 올리기">＋<span class="add-txt">기록 올리기</span></button>
   </div>
 </header>
 
@@ -34,13 +34,13 @@
     <div class="wrap">
       <article class="spot" id="spot">
         <div class="spot-map">
-          <svg class="map-svg" id="spot-svg" role="img" aria-label="내가 술을 마신 나라를 칠한 세계 지도"></svg>
+          <svg class="map-svg" id="spot-svg" role="img" aria-label="모두가 기록한 술을 만든 나라를 칠한 세계 지도"></svg>
           <p class="map-msg" id="spot-msg" hidden></p>
         </div>
         <div class="spot-info" id="spot-info"></div>
       </article>
       <section class="prog" id="prog" aria-labelledby="prog-h"></section>
-      <div class="nudge" id="backup-nudge" role="status" hidden></div>
+      <div class="nudge" id="old-notes" role="status" hidden></div>
       <section class="trip" aria-labelledby="trip-h">
         <h2 id="trip-h" class="sr">여행지 술 찾기</h2>
         <label class="trip-search"><span class="sr">나라나 도시 검색</span>
@@ -164,13 +164,13 @@
   <section id="view-map" class="view" hidden>
     <div class="band mapband">
       <div class="wrap">
-        <h2>나의 잔로그 지도</h2>
+        <h2>함께 채운 술 지도</h2>
         <dl class="map-figs" id="map-figs"></dl>
         <div class="map-box">
-          <svg class="map-svg" id="map-svg" role="img" aria-label="세계 지도. 금색은 내가 술을 마신 나라이고, 많이 마신 나라일수록 진합니다"></svg>
+          <svg class="map-svg" id="map-svg" role="img" aria-label="세계 지도. 금색은 모두가 기록한 술을 만든 나라이고, 기록이 많을수록 진합니다"></svg>
           <p class="map-msg" id="map-msg">지도를 불러오는 중…</p>
         </div>
-        <p class="map-key">내가 마신 곳 <span class="k l1"></span>1잔 <span class="k l2"></span>2~4잔 <span class="k l3"></span>5잔 이상 · 나라를 누르면 그곳에서 마신 기록이 나와요</p>
+        <p class="map-key">술을 만든 나라 <span class="k l1"></span>기록 1개 <span class="k l2"></span>2~4개 <span class="k l3"></span>5개 이상 · 나라를 누르면 그 나라 술의 기록이 나와요</p>
       </div>
     </div>
     <div class="band">
@@ -181,25 +181,18 @@
     </div>
   </section>
 
-  <!-- 시음 노트 -->
+  <!-- 모두의 기록 (기록 올리기 + 목록) -->
   <section id="view-notes" class="view band" hidden>
     <div class="wrap notes-wrap">
       <form id="note-form" class="panel" autocomplete="off">
-        <h2 id="form-title">한 잔 기록하기</h2>
-        <label>마신 술
-          <div class="combo"><input id="f-name" required placeholder="예: 발베니, 참이슬, 막걸리" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="name-sug"><ul class="sug" id="name-sug" role="listbox" aria-label="술 이름 추천" hidden></ul></div>
+        <h2 id="form-title">기록 올리기</h2>
+        <p class="form-note">이름 없이 올라가고, 링크를 가진 모두가 봐요. 올린 뒤에는 고치거나 지울 수 없어요.</p>
+        <label>술 이름
+          <div class="combo"><input id="f-name" required maxlength="100" placeholder="예: 발베니, 참이슬, 막걸리" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="name-sug"><ul class="sug" id="name-sug" role="listbox" aria-label="술 이름 추천" hidden></ul></div>
         </label>
-        <label id="origin-row" hidden>술의 나라 <small>(목록에 없는 술이라 직접, 선택)</small>
+        <label id="origin-row" hidden>술을 만든 나라 <small>(목록에 없는 술이라 직접 골라 주세요)</small>
           <input id="f-origin" list="country-list" placeholder="예: 스코틀랜드">
         </label>
-        <div class="row2">
-          <label>날짜<input id="f-date" type="date" required></label>
-          <label>마신 나라<input id="f-country" list="country-list" placeholder="예: 일본"></label>
-        </div>
-        <div class="row2">
-          <label>도시 <small>(선택)</small><input id="f-city" placeholder="예: 오사카"></label>
-          <label>가게·장소 <small>(선택)</small><input id="f-place" placeholder="예: 동네 포차"></label>
-        </div>
         <datalist id="country-list"></datalist>
         <fieldset>
           <legend>별점</legend>
@@ -210,43 +203,28 @@
           <legend>느낀 맛 <small>(여러 개 선택)</small></legend>
           <div class="chips wrap-chips" id="f-tags"></div>
         </fieldset>
-        <label>한 줄 평
-          <textarea id="f-memo" rows="3" placeholder="예: 생각보다 달고 부드러웠다. 다음엔 파전이랑."></textarea>
+        <label>한 줄 평 <small>(300자까지)</small>
+          <textarea id="f-memo" rows="3" maxlength="300" placeholder="예: 생각보다 달고 부드러웠다. 파전이랑 잘 맞음."></textarea>
         </label>
         <div class="actions">
-          <button class="btn green" type="submit" id="f-save">저장</button>
-          <button class="btn ghost" type="button" id="f-cancel" hidden>수정 취소</button>
+          <button class="btn green" type="submit" id="f-save">도감에 올리기</button>
         </div>
       </form>
 
       <div class="note-side">
         <div class="note-head">
-          <h2>내 기록</h2>
-          <input id="note-q" type="search" placeholder="기록 검색" aria-label="기록 검색">
+          <h2>모두의 기록 <small id="note-count"></small></h2>
+          <input id="note-q" type="search" placeholder="술 이름, 나라, 맛으로 검색" aria-label="기록 검색">
         </div>
         <ol class="note-list" id="note-list"></ol>
-        <section class="backup" aria-labelledby="backup-h">
-          <h3 id="backup-h">기록 백업</h3>
-          <p class="backup-stat" id="backup-stat"></p>
-          <p class="backup-help">기록은 지금 이 브라우저에만 저장돼요. 브라우저 데이터를 지우거나 다른 기기로 옮기면 사라지니, 가끔 백업 파일로 내려받아 두세요. 불러오기는 지금 기록을 지우지 않고 없는 기록만 더해요.</p>
-          <div class="actions">
-            <button class="btn green" type="button" id="export">백업 내려받기</button>
-            <label class="btn ghost file">백업 불러오기<input type="file" id="import" accept="application/json,.json"></label>
-          </div>
-        </section>
       </div>
     </div>
-  </section>
-
-  <!-- 내 취향 -->
-  <section id="view-taste" class="view band" hidden>
-    <div class="wrap" id="taste-body"></div>
   </section>
 </main>
 
 <footer class="band foot">
   <div class="wrap">
-    <p>잔로그 · 도수와 설명은 대표적인 제품 기준의 대략적인 값입니다.</p>
+    <p>잔로그 · 링크를 가진 사람들이 함께 채우는 술 도감이에요. 도수와 설명은 대표적인 제품 기준의 대략적인 값입니다.</p>
     <p>음주는 만 19세 이상, 적당히. 음주 후에는 운전하지 마세요.</p>
   </div>
 </footer>
@@ -255,10 +233,6 @@
   <div id="detail-body"></div>
 </dialog>
 
-<dialog id="import-dlg" aria-labelledby="import-h">
-  <div class="d-head"><h2 id="import-h">백업 불러오기</h2></div>
-  <div class="d-body" id="import-body"></div>
-</dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

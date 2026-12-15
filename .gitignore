@@ -8,3 +8,4 @@ janlog-backup-*.json
 Thumbs.db
 desktop.ini
 .DS_Store
+_backup-*/
