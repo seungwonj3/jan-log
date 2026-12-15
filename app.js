@@ -1062,6 +1062,37 @@
   });
   try { applyTheme(localStorage.getItem(THEME_KEY) || "auto"); } catch (e) { applyTheme("auto"); }
 
+  // ── 업데이트 안내 ──
+  // 지금 열린 화면(APP_VERSION)보다 서버의 version.json이 새 버전일 때만 맨 위에 움직이는 안내문을 띄웁니다.
+  // 사이트를 고칠 때마다 APP_VERSION과 version.json의 version을 같은 숫자로 올리고, summary도 새로 씁니다.
+  const APP_VERSION = 2026121501; // 날짜 8자리 + 그날의 순번 2자리
+  let closedVersion = 0;
+  async function checkUpdate() {
+    let v;
+    try {
+      const r = await fetch("version.json?t=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      v = await r.json();
+    } catch (e) { return; } // 인터넷이 없거나 파일로 바로 연 경우
+    if (!(v?.version > APP_VERSION) || v.version === closedVersion) return;
+    $("#update")?.remove();
+    const msg = `새 버전이 나왔어요! ${v.summary || ""} Ctrl+F5 또는 새로고침 버튼을 눌러 주세요.`;
+    const el = document.createElement("div");
+    el.className = "update"; el.id = "update";
+    el.innerHTML = `<div class="update-view"><div class="update-run"><span role="status">${esc(msg)}</span><span aria-hidden="true">${esc(msg)}</span></div></div>
+      <button type="button" class="update-go">새로고침</button><button type="button" class="update-x" aria-label="안내 닫기">✕</button>`;
+    el.querySelector(".update-x").onclick = () => { closedVersion = v.version; el.remove(); };
+    el.querySelector(".update-go").onclick = async e => {
+      e.target.disabled = true; e.target.textContent = "받는 중…";
+      // 휴대폰에는 Ctrl+F5가 없어서, 저장돼 있던 옛 파일을 새 파일로 바꿔 놓고 다시 엽니다
+      const files = [...document.querySelectorAll("script[src],link[rel=stylesheet]")].map(x => x.src || x.href).filter(u => u.startsWith(location.origin));
+      await Promise.allSettled([location.pathname + location.search, ...files].map(u => fetch(u, { cache: "reload" }).then(r => r.blob())));
+      location.reload();
+    };
+    $(".top").prepend(el);
+  }
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkUpdate(); }); // 오래 열어 둔 화면도 다시 볼 때 확인
+
   // ── 시작 ──
   $("#country-list").innerHTML = COUNTRY_LIST.map(([, n]) => n).sort((a, b) => a.localeCompare(b, "ko")).map(n => `<option value="${esc(n)}"></option>`).join("");
   renderChips();
@@ -1069,4 +1100,5 @@
   refresh();
   route();
   loadEntries();
+  checkUpdate();
 }

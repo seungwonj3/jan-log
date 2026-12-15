@@ -349,3 +349,20 @@ dialog::backdrop{background:rgba(5,20,14,.6)}
 .d-notes li{margin-bottom:10px}
 .d-notes li p{margin:2px 0 0;word-break:keep-all}
 .card.user{border:1.5px dashed var(--line)}
+
+/* 업데이트 안내 (옛 버전일 때만 app.js가 머리말 맨 위에 넣음) */
+.update{margin:0 calc(-1 * max(5vw,16px));padding:4px 8px 4px 0;display:flex;align-items:center;gap:8px;background:var(--gold);color:#1b1608;font-size:15px;font-weight:700}
+.update-view{flex:1;overflow:hidden}
+.update-run{display:flex;width:max-content;animation:update-run 24s linear infinite}
+.update-run span{flex:none;padding:0 32px;white-space:nowrap}
+.update-view:hover .update-run{animation-play-state:paused}
+.update button{flex:none;font:inherit;border:0;border-radius:999px;min-height:36px;cursor:pointer}
+.update-go{background:var(--green);color:#fff;padding:4px 16px}
+.update-x{width:36px;padding:0;background:transparent;color:inherit}
+.update button:focus-visible{outline:2px solid var(--green);outline-offset:2px}
+@keyframes update-run{to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){
+  .update-run{animation:none;width:auto}
+  .update-run span{flex:1;padding:0 16px;white-space:normal}
+  .update-run span + span{display:none}
+}
