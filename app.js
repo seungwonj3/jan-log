@@ -87,7 +87,8 @@
   }
   const findDrink = name => {
     const s = name.trim().toLowerCase();
-    return D.find(d => d.name.toLowerCase() === s || d.en.toLowerCase() === s);
+    return D.find(d => d.name.toLowerCase() === s || d.en.toLowerCase() === s) ||
+      D.find(d => (d.also || "").toLowerCase().split("|").includes(s) && !findBrand(name)); // 다른 이름 (브랜드 이름이면 브랜드가 먼저)
   };
   const noteDrink = n => (n.drinkId && byId[n.drinkId]) || null;
   const noteTags = n => (n.tags && n.tags.length ? n.tags : (noteDrink(n)?.tags || []));
@@ -218,7 +219,7 @@
     const list = D.filter(d =>
       (view.cat === "all" || d.cat === view.cat) &&
       (view.region === "all" || d.region === view.region) &&
-      (!q || [d.name, d.en, d.country, d.base, d.taste, d.pair, ...d.tags].join(" ").toLowerCase().includes(q))
+      (!q || [d.name, d.en, d.also, d.country, d.base, d.taste, d.pair, ...d.tags].join(" ").toLowerCase().includes(q))
     );
     // 나라나 도시를 검색하면 "○○에 가면 꼭 마셔봐야 할 술"을 위에 같이 보여줍니다
     $("#dogam-trip").innerHTML = q ? findTrip(q).slice(0, 1).map(mustCard).join("") : "";
@@ -304,7 +305,7 @@
       <div class="d-body">
         <dl>
           <dt>종류</dt><dd>${esc(catOf(d.cat).n)}</dd>
-          <dt>도수</dt><dd>${esc(d.abv)}</dd>
+          <dt>도수</dt><dd>${esc(d.abv || "제품마다 달라요")}</dd>
           <dt>원료</dt><dd>${esc(d.base)}</dd>
           <dt>맛</dt><dd>${esc(d.taste)}</dd>
           <dt>안주</dt><dd>${esc(d.pair)}</dd>
@@ -341,7 +342,7 @@
   function renderHint() {
     const name = $("#f-name").value.trim();
     const d = findDrink(name), b = !d && findBrand(name);
-    hint.textContent = d ? `${d.country} 술 · ${d.abv} · ${d.taste}`
+    hint.textContent = d ? [d.country + " 술", d.abv, d.taste].filter(Boolean).join(" · ")
       : b ? brandLine(b)
       : name && suggest(name).length ? "아래 목록에서 고르면 나라가 자동으로 채워져요." : "";
     $("#origin-row").hidden = !name || !!autoOrigin(name);
@@ -350,7 +351,7 @@
   // ── 술 이름 자동 완성 ──
   // 도감 술과 브랜드를 함께 찾습니다. 이름 앞부분이 맞으면 먼저, 중간에 들어 있어도 보여줍니다.
   const SUG_ITEMS = [
-    ...D.map(d => ({ label: d.name, sub: [d.country, d.abv].filter(Boolean).join(" · "), keys: [keyOf(d.name), keyOf(d.en)] })),
+    ...D.map(d => ({ label: d.name, sub: [d.country, d.abv].filter(Boolean).join(" · "), keys: [d.name, d.en, ...(d.also || "").split("|")].map(keyOf).filter(Boolean) })),
     ...BR.map(b => ({ label: b.n, sub: brandLine(b).replace(" 술 · ", " · "), keys: b.keys }))
   ];
   function suggest(q) {
@@ -902,7 +903,7 @@
     const cat = d ? d.cat : noteDrink(first)?.cat;
     const color = cat ? catOf(cat).c : "#2c7356";
     const name = d ? d.name : grp ? grp.name : note.name;
-    const sub = d ? `${d.country} · ${d.abv}`
+    const sub = d ? [d.country, d.abv].filter(Boolean).join(" · ")
       : grp ? [originText(first), `기록 ${grp.list.length}개`].filter(Boolean).join(" · ")
       : [originText(note), note.memo].filter(Boolean).join(" · ");
     const t = d && triedInfo(d.id);
@@ -944,7 +945,10 @@
     const avg = avgOf(notes);
     const last = lastPlaced();
     // 술 목록 전체 수와 모두의 기록에 실제로 올라온 술 수 (둘 다 자동으로 셈)
-    const catalog = `<p class="spot-cat">등록된 술 <b>${BR.length.toLocaleString("ko")}</b>종 · ${new Set(BR.map(b => b.c)).size}개국${net.state === "ok" ? ` · 기록된 술 <b>${kinds.size}</b>종` : ""}</p>`;
+    // 기본 도감 + 세계 술 (양쪽에 다 있는 술은 한 번만)
+    const allDrinks = BR.length + D.filter(d => !BR.some(b => keyOf(b.n) === keyOf(d.name))).length;
+    const allLands = new Set([...BR.map(b => b.c), ...D.map(drinkOrigin).filter(Boolean)]).size;
+    const catalog = `<p class="spot-cat">등록된 술 <b>${allDrinks.toLocaleString("ko")}</b>종 · ${allLands}개국${net.state === "ok" ? ` · 기록된 술 <b>${kinds.size}</b>종` : ""}</p>`;
     const share = net.state === "ok" ? `<button class="btn glass" type="button" data-share>친구에게 링크 보내기</button>` : "";
     $("#spot-info").innerHTML = notes.length ? `
       <p class="kicker">함께 채우는 세계 술 지도</p>
