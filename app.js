@@ -127,7 +127,8 @@
   const byNewest = (a, b) => b.date.localeCompare(a.date) || (b.created || 0) - (a.created || 0);
 
   let notes = []; // 모두의 기록 (서버에서 받아옴)
-  const view = { cat: "all", region: "all", q: "" };
+  const PAGE = 60; // 도감에서 세계 술을 한 번에 보여주는 수 ("더 보기"를 누르면 늘어남)
+  const view = { cat: "all", region: "all", q: "", shown: PAGE };
   const form = { id: null, rating: 0, tags: new Set() };
 
   // ── 알림 (되돌리기 포함) ──
@@ -178,6 +179,40 @@
     $("#cat-chips").innerHTML = CATS.map(c => `<button type="button" class="chip" data-cat="${c.k}" aria-pressed="${view.cat === c.k}">${esc(c.n)}</button>`).join("");
     $("#region-chips").innerHTML = REGIONS.map(r => `<button type="button" class="chip" data-region="${r.k}" aria-pressed="${view.region === r.k}">${esc(r.n)}</button>`).join("");
   }
+  // ── 세계 술 목록 (data/brands.js)도 도감에서 종류·지역으로 거를 수 있게 나눕니다 ──
+  // 도감 술과 이어진 술은 그 종류를 따르고, 아니면 "종류" 글자를 보고 위에서부터 처음 맞는 것으로 정합니다.
+  const CAT_RULES = [
+    ["liqueur", /리큐르|아마로|비터(?!\s*에일)|담금주/],
+    ["beer", /맥주|에일|라거|IPA|필스|스타우트|포터|람빅|사이더|시드르|발포주|탄산주|사워|셀처|하이볼|츄하이|캔 술/],
+    ["whisky", /위스키|버번/],
+    ["sake", /사케|황주|사오싱주/],
+    ["trad", /막걸리|탁주|약주|청주|과하주|이화주/],
+    ["brandy", /브랜디|코냑|아르마냑|칼바도스|피스코|그라파/],
+    ["soju", /소주|쇼추|아와모리|바이주|백주|고량주/],
+    ["spirit", /보드카|럼|데킬라|메스칼|소톨|카샤사|예네버르|아크바비트|압생트|우조|라크|아락|(^|\s)진($|\s)|증류주|주정/],
+    ["liqueur", /매실주|복분자주|과실주|유자주|들쭉|계수나무|슈납스/],
+    ["wine", /와인|샴페인|셰리|카바|마데이라|베르무트|카베르네|소비뇽|말벡|피노/]
+  ];
+  const regionOfCode = c => {
+    if (c === "410") return "kr";
+    const k = (window.CONTINENTS || []).find(x => x[2].includes(c))?.[0];
+    return k === "asia" || k === "europe" ? k : k === "namerica" || k === "samerica" ? "america" : "etc";
+  };
+  BR.forEach(b => {
+    const rule = CAT_RULES.find(([, re]) => re.test(b.type));
+    b.cat = b.id ? byId[b.id].cat : b.c === "410" && /증류주/.test(b.type) ? "soju" : rule ? rule[0] : "etc";
+    b.region = regionOfCode(b.c);
+    b.text = [b.n, b.en, brandPlace(b), b.type, catOf(b.cat).n].join(" ").toLowerCase();
+  });
+  function brandCard(b, list) {
+    const c = catOf(b.cat), avg = avgOf(list);
+    return `<button class="card" type="button" data-group="${esc(keyOf(b.n))}">
+      ${list.length ? `<span class="tried">기록 ${list.length}${avg ? ` · ★${avg.toFixed(1)}` : ""}</span>` : ""}
+      <h3>${esc(b.n)}</h3>
+      <span class="en">${esc(b.en)}</span>
+      <span class="meta"><span><i class="cat-dot" style="background:${c.c}"></i>${esc(b.type || c.n)}</span><span>${esc(brandPlace(b))}</span>${b.abv ? `<span class="abv">${esc(b.abv)}</span>` : ""}</span>
+    </button>`;
+  }
   function renderDogam() {
     const q = view.q.trim().toLowerCase();
     const list = D.filter(d =>
@@ -187,13 +222,25 @@
     );
     // 나라나 도시를 검색하면 "○○에 가면 꼭 마셔봐야 할 술"을 위에 같이 보여줍니다
     $("#dogam-trip").innerHTML = q ? findTrip(q).slice(0, 1).map(mustCard).join("") : "";
-    // 모두가 추가한 술 (도감에 없는 술). 종류·지역을 모르는 술도 있어 검색어로만 거릅니다.
+    // 모두가 추가한 술 (도감에도 세계 술 목록에도 없는 술). 종류·지역을 모르는 술도 있어 검색어로만 거릅니다.
     const ug = view.cat === "all" && view.region === "all"
-      ? userGroups().filter(g => !q || [g.name, originText(g.list[0]), ...g.list.map(n => n.memo), ...g.list.flatMap(n => n.tags)].join(" ").toLowerCase().includes(q))
+      ? userGroups().filter(g => !findBrand(g.name)).filter(g => !q || [g.name, originText(g.list[0]), ...g.list.map(n => n.memo), ...g.list.flatMap(n => n.tags)].join(" ").toLowerCase().includes(q))
       : [];
-    $("#dogam-count").textContent = `기본 도감 ${list.length}종${ug.length ? ` · 모두가 추가한 술 ${ug.length}종` : ""}`;
-    $("#dogam-grid").innerHTML = (list.length || ug.length)
-      ? list.map(d => card(d)).join("") + ug.map(groupCard).join("")
+    // 세계 술: 기록이 있는 술을 먼저 보여주고, 나머지는 목록 순서대로 조금씩 보여줍니다
+    const byGroup = new Map();
+    notes.forEach(n => { const k = groupKey(n); if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(n); });
+    const qk = keyOf(q);
+    const world = BR.filter(b =>
+      (view.cat === "all" || b.cat === view.cat) &&
+      (view.region === "all" || b.region === view.region) &&
+      (!q || b.text.includes(q) || (qk && b.keys.some(k => k.includes(qk))))
+    ).map(b => ({ b, list: byGroup.get(keyOf(b.n)) || [] })).sort((x, y) => y.list.length - x.list.length);
+    const rest = world.length - view.shown;
+    $("#dogam-more").hidden = rest <= 0;
+    $("#dogam-more").textContent = `더 보기 (${Math.max(rest, 0).toLocaleString("ko")}종 남음)`;
+    $("#dogam-count").textContent = `기본 도감 ${list.length}종 · 세계 술 ${world.length.toLocaleString("ko")}종${ug.length ? ` · 모두가 추가한 술 ${ug.length}종` : ""}`;
+    $("#dogam-grid").innerHTML = (list.length || ug.length || world.length)
+      ? list.map(d => card(d)).join("") + ug.map(groupCard).join("") + world.slice(0, view.shown).map(w => brandCard(w.b, w.list)).join("")
       : `<p class="empty">조건에 맞는 술이 없어요. 검색어나 필터를 바꿔 보세요.</p>`;
   }
 
@@ -218,22 +265,23 @@
         ${n.memo ? `<p>${esc(n.memo)}</p>` : ""}</li>`).join("")}</ul></div>`;
   }
   function openGroup(key) {
-    const g = userGroups().find(x => x.key === key);
-    if (!g) return;
-    const b = findBrand(g.name);
+    const list = notes.filter(n => groupKey(n) === key);
+    const b = (BRAND_BY_KEY[key] || []).find(x => keyOf(x.n) === key) || null;
+    if (!b && !list.length) return;
+    const name = b ? b.n : list[0].name, from = b ? brandPlace(b) : originText(list[0]);
     $("#detail-body").innerHTML = `
       <div class="d-head">
-        <h2>${esc(g.name)}</h2><div class="en">${esc([b?.en, originText(g.list[0])].filter(Boolean).join(" · "))}</div>
+        <h2>${esc(name)}</h2><div class="en">${esc([b?.en, from].filter(Boolean).join(" · "))}</div>
         <button class="d-close" type="button" aria-label="닫기">✕</button>
       </div>
       <div class="d-body">
-        ${b ? `<dl><dt>종류</dt><dd>${esc(b.type || "-")}</dd><dt>도수</dt><dd>${esc(b.abv || "-")}</dd></dl>` : ""}
-        ${entryList(g.list)}
+        ${b ? `<dl><dt>종류</dt><dd>${esc(b.type || "-")}</dd><dt>도수</dt><dd>${esc(b.abv || "아직 확인하지 못했어요")}</dd></dl>` : ""}
+        ${list.length ? entryList(list) : `<p class="imp-safe">아직 아무도 기록하지 않았어요. 첫 기록을 남겨 보세요.</p>`}
         <div class="actions"><button class="btn green" type="button" id="d-add">이 술 기록하기</button></div>
       </div>`;
     const dlg = $("#detail");
     dlg.querySelector(".d-close").onclick = () => dlg.close();
-    $("#d-add").onclick = () => { dlg.close(); startNote(g.name, g.list[0].origin); };
+    $("#d-add").onclick = () => { dlg.close(); startNote(name, b ? b.c : list[0].origin); };
     dlg.showModal();
   }
   document.addEventListener("click", e => {
@@ -1019,13 +1067,18 @@
   }
 
   // ── 이벤트 연결 ──
-  $("#q").addEventListener("input", e => { view.q = e.target.value; renderDogam(); });
-  $("#cat-chips").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) { view.cat = b.dataset.cat; renderChips(); renderDogam(); } });
-  $("#region-chips").addEventListener("click", e => { const b = e.target.closest("[data-region]"); if (b) { view.region = b.dataset.region; renderChips(); renderDogam(); } });
+  $("#q").addEventListener("input", e => { view.q = e.target.value; view.shown = PAGE; renderDogam(); });
+  $("#cat-chips").addEventListener("click", e => { const b = e.target.closest("[data-cat]"); if (b) { view.cat = b.dataset.cat; view.shown = PAGE; renderChips(); renderDogam(); } });
+  $("#region-chips").addEventListener("click", e => { const b = e.target.closest("[data-region]"); if (b) { view.region = b.dataset.region; view.shown = PAGE; renderChips(); renderDogam(); } });
+  $("#dogam-more").addEventListener("click", () => {
+    const before = $("#dogam-grid").children.length;
+    view.shown += PAGE; renderDogam();
+    $("#dogam-grid").children[before]?.focus({ preventScroll: true }); // 키보드로 이어서 볼 수 있게
+  });
   document.addEventListener("click", e => { const c = e.target.closest(".card"); if (c) openDetail(c.dataset.id); });
 
   function pickBottle(g) {
-    view.cat = g.dataset.cat; view.region = "all"; view.q = ""; $("#q").value = "";
+    view.cat = g.dataset.cat; view.region = "all"; view.q = ""; view.shown = PAGE; $("#q").value = "";
     renderChips(); renderDogam();
     location.hash = "#dogam";
     window.scrollTo(0, 0);
